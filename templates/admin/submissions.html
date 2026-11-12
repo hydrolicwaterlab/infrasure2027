@@ -16,21 +16,25 @@
     <div class="admin-top">
       {{ ui.admin_nav("submissions") }}
     </div>
-    {{ ui.filter_form("/admin/submissions", themes, filters.theme, filters.status, filters.type, filters.q, tab=active_tab, export_url="/admin/submissions/export") }}
+    {{ ui.filter_form("/admin/submissions", themes, filters.theme, filters.status, filters.type, filters.q, tab=active_tab) }}
 
     {% set tabs = [("feedback", "Awaiting feedback", feedback_subs|length),
                    ("round2", "Awaiting final submission", round2_subs|length),
                    ("final", "Awaiting final decision", final_subs|length),
                    ("decided", "Decided", done_subs|length)] %}
-    <div class="subnav tabs" role="tablist" aria-label="Submission stages" data-tabs>
-      {% for key, label, count in tabs %}
-        <button type="button" class="subnav-link {{ 'is-active' if active_tab == key }}" role="tab"
-                id="tab-{{ key }}" aria-controls="panel-{{ key }}"
-                aria-selected="{{ 'true' if active_tab == key else 'false' }}"
-                tabindex="{{ '0' if active_tab == key else '-1' }}" data-tab="{{ key }}">
-          {{ label }} <span class="tab-count">{{ count }}</span>
-        </button>
-      {% endfor %}
+    <div class="tabs-bar">
+      <div class="subnav tabs" role="tablist" aria-label="Submission stages" data-tabs>
+        {% for key, label, count in tabs %}
+          <button type="button" class="subnav-link {{ 'is-active' if active_tab == key }}" role="tab"
+                  id="tab-{{ key }}" aria-controls="panel-{{ key }}"
+                  aria-selected="{{ 'true' if active_tab == key else 'false' }}"
+                  tabindex="{{ '0' if active_tab == key else '-1' }}" data-tab="{{ key }}">
+            {{ label }} <span class="tab-count">{{ count }}</span>
+          </button>
+        {% endfor %}
+      </div>
+      <a class="btn btn-outline btn-sm" href="/admin/submissions/export?tab={{ active_tab }}"
+         data-export-csv data-export-url="/admin/submissions/export">Download CSV</a>
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-feedback" aria-labelledby="tab-feedback"{% if active_tab != "feedback" %} hidden{% endif %}>
@@ -83,5 +87,6 @@
 {% block scripts %}
 <script src="/static/js/tabs.js" defer></script>
 <script src="/static/js/reg_modal.js" defer></script>
+<script src="/static/js/export_csv.js" defer></script>
 <noscript><style>[role="tabpanel"][hidden]{display:block !important;}</style></noscript>
 {% endblock %}

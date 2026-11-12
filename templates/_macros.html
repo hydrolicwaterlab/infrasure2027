@@ -68,7 +68,7 @@
   </div>
 {%- endmacro %}
 
-{% macro filter_form(base_url, themes, selected_theme="", selected_status="", selected_type="", selected_q="", tab="", export_url="") -%}
+{% macro filter_form(base_url, themes, selected_theme="", selected_status="", selected_type="", selected_q="", tab="") -%}
   <form method="get" action="{{ base_url }}" class="filter-bar">
     {% if tab %}<input type="hidden" name="tab" value="{{ tab }}">{% endif %}
     <label class="field f-inline">
@@ -107,9 +107,6 @@
     </label>
     <button class="btn btn-primary btn-sm" type="submit">Filter</button>
     <a class="btn btn-ghost btn-sm" href="{{ base_url }}{% if tab %}?tab={{ tab }}{% endif %}">Clear</a>
-    {% if export_url %}
-      <button class="btn btn-outline btn-sm" type="submit" formaction="{{ export_url }}" formmethod="get" data-export-csv>Download CSV</button>
-    {% endif %}
   </form>
 {%- endmacro %}
 

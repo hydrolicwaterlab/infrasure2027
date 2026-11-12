@@ -1821,6 +1821,11 @@ button.subnav-link:hover { background: var(--tint); }
 button.subnav-link.is-active { background: var(--green-900); color: var(--white); }
 
 .tabs { margin-bottom: 22px; }
+.tabs-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 22px;
+}
+.tabs-bar .tabs { margin-bottom: 0; flex: 1 1 auto; }
 .tab-count {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 22px; height: 20px; padding: 0 7px; margin-left: 4px;
