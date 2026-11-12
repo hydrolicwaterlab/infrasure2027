@@ -2695,6 +2695,9 @@ button.subnav-link.is-active { background: var(--green-900); color: var(--white)
 .data-table tbody tr.reg-row { cursor: pointer; }
 .data-table tbody tr.reg-row td.cell-actions { cursor: default; }
 .data-table tbody tr.reg-row:focus-visible { outline: 2px solid var(--color-secondary); outline-offset: -2px; }
+.data-table tbody tr.sub-row { cursor: pointer; }
+.data-table tbody tr.sub-row td.cell-actions { cursor: default; }
+.data-table tbody tr.sub-row:focus-visible { outline: 2px solid var(--color-secondary); outline-offset: -2px; }
 
 .reg-modal {
   position: fixed;

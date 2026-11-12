@@ -16,7 +16,7 @@
     <div class="admin-top">
       {{ ui.admin_nav("submissions") }}
     </div>
-    {{ ui.filter_form("/admin/submissions", themes, filters.theme, filters.status, filters.type, filters.q, tab=active_tab) }}
+    {{ ui.filter_form("/admin/submissions", themes, filters.theme, filters.status, filters.type, filters.q, tab=active_tab, export_url="/admin/submissions/export") }}
 
     {% set tabs = [("feedback", "Awaiting feedback", feedback_subs|length),
                    ("round2", "Awaiting final submission", round2_subs|length),
@@ -41,7 +41,7 @@
           feedback_subs, themes,
           "Nothing pending",
           "Try clearing the filters, or wait for students to submit.",
-          "/admin/submissions", "Show all", view_prefix="/incharge/submission", show_title=False) }}
+          "/admin/submissions", "Show all", view_prefix="/incharge/submission", show_title=False, students=students, regs=regs) }}
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-round2" aria-labelledby="tab-round2"{% if active_tab != "round2" %} hidden{% endif %}>
@@ -52,7 +52,7 @@
           round2_subs, themes,
           "Nobody is mid-submission",
           "Papers whose feedback has been released appear here until the participant submits the final version.",
-          "/admin/submissions", "Show all", view_prefix="/incharge/submission", show_title=False) }}
+          "/admin/submissions", "Show all", view_prefix="/incharge/submission", show_title=False, students=students, regs=regs) }}
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-final" aria-labelledby="tab-final"{% if active_tab != "final" %} hidden{% endif %}>
@@ -63,7 +63,7 @@
           final_subs, themes,
           "Nothing awaiting a final decision",
           "Papers submitted for final review appear here.",
-          "/admin/submissions", "Show all", view_prefix="/incharge/submission", show_title=False) }}
+          "/admin/submissions", "Show all", view_prefix="/incharge/submission", show_title=False, students=students, regs=regs) }}
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-decided" aria-labelledby="tab-decided"{% if active_tab != "decided" %} hidden{% endif %}>
@@ -74,7 +74,7 @@
           done_subs, themes,
           "No decisions yet",
           "Selected / Not Selected decisions will be listed here.",
-          "/admin/submissions", "Show all", view_prefix="/incharge/submission", show_title=False) }}
+          "/admin/submissions", "Show all", view_prefix="/incharge/submission", show_title=False, students=students, regs=regs) }}
     </div>
   </div>
 </section>
@@ -82,5 +82,6 @@
 
 {% block scripts %}
 <script src="/static/js/tabs.js" defer></script>
+<script src="/static/js/reg_modal.js" defer></script>
 <noscript><style>[role="tabpanel"][hidden]{display:block !important;}</style></noscript>
 {% endblock %}

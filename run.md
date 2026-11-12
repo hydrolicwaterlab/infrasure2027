@@ -4,11 +4,23 @@ Conference website for INFRASURE 2027 — FastAPI + Jinja2, JSON-file database.
 
 ## 1. Setup (first time)
 
+Requires **Python 3.13** (`.python-version` pins 3.13.18 for pyenv).
+
 ```bash
 python3 -m venv .venv                 # create virtual environment
 source .venv/bin/activate             # activate it (Windows: .venv\Scripts\activate)
 pip install -r requirements.txt       # install dependencies
 ```
+
+> **Switched Python versions?** A venv is tied to the interpreter that created it.
+> If you upgrade Python (e.g. 3.11 → 3.13), delete and rebuild it:
+>
+> ```bash
+> rm -rf .venv
+> python3 -m venv .venv
+> source .venv/bin/activate
+> pip install -r requirements.txt
+> ```
 
 ## 2. Admin accounts
 

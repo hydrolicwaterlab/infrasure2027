@@ -1,7 +1,9 @@
 (() => {
-  const rows = document.querySelectorAll("tr.reg-row[data-reg-target]");
+  const rows = document.querySelectorAll("tr[data-reg-target], tr[data-sub-target]");
   const modals = document.querySelectorAll(".reg-modal");
   if (!rows.length || !modals.length) return;
+
+  const targetId = (row) => row.dataset.regTarget || row.dataset.subTarget;
 
   const open = (modal, trigger) => {
     modal.classList.add("is-open");
@@ -23,14 +25,14 @@
   rows.forEach((row) => {
     row.addEventListener("click", (event) => {
       if (event.target.closest("a, button, input, select, textarea, form, label")) return;
-      const modal = document.getElementById(row.dataset.regTarget);
+      const modal = document.getElementById(targetId(row));
       if (modal) open(modal, row);
     });
     row.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       if (event.target.closest("a, button, input, select, textarea")) return;
       event.preventDefault();
-      const modal = document.getElementById(row.dataset.regTarget);
+      const modal = document.getElementById(targetId(row));
       if (modal) open(modal, row);
     });
   });

@@ -16,6 +16,10 @@
     const url = new URL(window.location.href);
     url.searchParams.set("tab", key);
     history.replaceState(null, "", url);
+    // Keep the filter form's hidden tab in sync so "Download CSV" exports the visible tab.
+    document.querySelectorAll("form.filter-bar input[name='tab']").forEach((input) => {
+      input.value = key;
+    });
   };
 
   roots.forEach((root) => {

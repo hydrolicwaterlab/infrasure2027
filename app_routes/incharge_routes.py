@@ -30,7 +30,7 @@ from app_routes.service import (
 )
 from app_routes.utils import flash_response, render, render_msg
 from auth import require_any
-from db import one
+from db import load, one
 from otp import send_credentials_email
 from site_config import SITE_CONFIG
 
@@ -93,6 +93,8 @@ def dashboard(
         awaiting_feedback=awaiting_feedback,
         awaiting_round2=awaiting_round2,
         awaiting_final=awaiting_final,
+        students=students_map(),
+        regs={r.get("user_id"): r for r in load("registrations") if r.get("user_id")},
     )
 
 

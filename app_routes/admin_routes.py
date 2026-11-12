@@ -1,5 +1,10 @@
 """Master admin routes — god view: stats, users, incharges, submissions, registrations, announcements, faqs."""
+import csv
+import io
+from datetime import date
+
 from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import Response
 
 from app_routes.schemas import AnnouncementForm, FaqCategoryForm, FaqForm, InchargeForm, PasswordForm, clean_themes, validate
 from app_routes.service import (
@@ -133,6 +138,27 @@ def _matches_email(email: str, q: str) -> bool:
 
 # ---------- submissions ----------
 
+STAGE_KEYS = ("feedback", "round2", "final", "decided")
+STAGE_LABELS = {
+    "feedback": "Awaiting feedback",
+    "round2": "Awaiting final submission",
+    "final": "Awaiting final decision",
+    "decided": "Decided",
+}
+
+
+def _filtered_stage_subs(user: dict, theme: str, status: str, paper_type: str, q: str, tab: str):
+    """Apply the submissions filters and return (stage_key, rows) for the active tab."""
+    subs = filter_submissions(scoped_submissions(user), theme, status, paper_type)
+    if q and q.strip():
+        q_clean = q.strip().lower()
+        smap = students_map()
+        subs = [s for s in subs if q_clean in (smap.get(s.get("user_id"), {}).get("email") or "").lower()]
+    stages = dict(zip(STAGE_KEYS, split_paper_stages(subs)))
+    key = tab if tab in STAGE_KEYS else "feedback"
+    return key, stages[key]
+
+
 @router.get("/submissions")
 def submissions(
     request: Request,
@@ -169,6 +195,79 @@ def submissions(
         filters={"theme": theme, "status": status, "type": type, "q": q},
         active_tab=active_tab,
         q=q,
+        students=students_map(),
+        regs={r.get("user_id"): r for r in load("registrations") if r.get("user_id")},
+    )
+
+
+@router.get("/submissions/export")
+def submissions_export(
+    user: dict = Depends(ADMIN),
+    theme: str = "",
+    status: str = "",
+    type: str = "",
+    q: str = "",
+    tab: str = "",
+):
+    """Download the active tab's filtered submissions as a CSV file."""
+    stage, rows = _filtered_stage_subs(user, theme, status, type, q, tab)
+    students = students_map()
+    regs = {r.get("user_id"): r for r in load("registrations") if r.get("user_id")}
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "Submission ID", "Stage", "Status", "Paper type", "Theme", "Theme name", "Title",
+        "Student name", "Student email", "Student phone", "Participant category",
+        "Institute / Company", "Department", "Country", "Reviewer", "Version",
+        "Submitted at", "Final submission at", "PDF file", "PDF size (MB)", "Authors",
+        "Feedback", "Feedback at", "Decision comment", "Decided at", "Presenting",
+        "Presentation format", "Registration status", "Fee paid",
+    ])
+    for s in rows:
+        st = students.get(s.get("user_id")) or {}
+        reg = regs.get(s.get("user_id")) or {}
+        authors = "; ".join(
+            " — ".join(part for part in (a.get("name"), a.get("designation"), a.get("affiliation"), a.get("email")) if part)
+            for a in (s.get("authors") or [])
+        )
+        writer.writerow([
+            s.get("id", ""),
+            STAGE_LABELS[stage],
+            s.get("status", ""),
+            s.get("paper_type", ""),
+            s.get("theme", ""),
+            next((t["name"] for t in SITE_CONFIG["themes"] if t["label"] == s.get("theme")), ""),
+            s.get("title", ""),
+            st.get("name", ""),
+            st.get("email", ""),
+            reg.get("phone", ""),
+            reg.get("participant_category", ""),
+            reg.get("institute_name") or reg.get("company_name") or "",
+            reg.get("department", ""),
+            reg.get("institute_country") or reg.get("company_country") or "",
+            (students.get(s.get("reviewer_id")) or {}).get("name", ""),
+            s.get("version") or 1,
+            s.get("created_at", ""),
+            s.get("round2_submitted_at", ""),
+            s.get("pdf_name", ""),
+            round((s.get("pdf_size") or 0) / 1048576, 2) if s.get("pdf_size") else "",
+            authors,
+            s.get("feedback", ""),
+            s.get("feedback_at", ""),
+            s.get("decision_comment", ""),
+            s.get("decided_at", ""),
+            "Yes" if s.get("presenting") else "No",
+            s.get("presentation_format", ""),
+            reg.get("status", ""),
+            "Yes" if reg.get("fee_paid") else "No",
+        ])
+
+    filename = f"infrasure-submissions-{stage}-{date.today().isoformat()}.csv"
+    return Response(
+        content="\ufeff" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

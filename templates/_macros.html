@@ -68,7 +68,7 @@
   </div>
 {%- endmacro %}
 
-{% macro filter_form(base_url, themes, selected_theme="", selected_status="", selected_type="", selected_q="", tab="") -%}
+{% macro filter_form(base_url, themes, selected_theme="", selected_status="", selected_type="", selected_q="", tab="", export_url="") -%}
   <form method="get" action="{{ base_url }}" class="filter-bar">
     {% if tab %}<input type="hidden" name="tab" value="{{ tab }}">{% endif %}
     <label class="field f-inline">
@@ -107,6 +107,9 @@
     </label>
     <button class="btn btn-primary btn-sm" type="submit">Filter</button>
     <a class="btn btn-ghost btn-sm" href="{{ base_url }}{% if tab %}?tab={{ tab }}{% endif %}">Clear</a>
+    {% if export_url %}
+      <button class="btn btn-outline btn-sm" type="submit" formaction="{{ export_url }}" formmethod="get" data-export-csv>Download CSV</button>
+    {% endif %}
   </form>
 {%- endmacro %}
 
@@ -121,7 +124,7 @@
   </form>
 {%- endmacro %}
 
-{% macro subs_table(subs, themes, empty_title, empty_text, empty_href=None, empty_cta=None, view_prefix="", show_title=True) -%}
+{% macro subs_table(subs, themes, empty_title, empty_text, empty_href=None, empty_cta=None, view_prefix="", show_title=True, students=None, regs=None) -%}
   {% if subs %}
     <div class="table-wrap">
       <table class="data-table">
@@ -132,7 +135,7 @@
         </thead>
         <tbody>
           {% for s in subs %}
-            <tr>
+            <tr class="sub-row" data-sub-target="sub-modal-{{ s.id }}" tabindex="0" aria-label="View full details for {{ s.title }}">
               <td>{{ paper_type_badge(s.paper_type) }}</td>
               <td><span class="theme-label">{{ s.theme }}</span><small class="cell-sub">{{ theme_name(s.theme, themes) }}</small></td>
               <td>{{ s._student }}</td>
@@ -159,6 +162,26 @@
         </tbody>
       </table>
     </div>
+
+    {% for s in subs %}
+      {% set reg = (regs or {}).get(s.user_id) %}
+      <div class="reg-modal" id="sub-modal-{{ s.id }}" role="dialog" aria-modal="true" aria-labelledby="sub-modal-title-{{ s.id }}">
+        <div class="reg-modal-box">
+          <button type="button" class="reg-modal-close" aria-label="Close details">&times;</button>
+          <p class="reg-modal-eyebrow">Submission · {{ s.id }}</p>
+          <h2 class="reg-modal-title" id="sub-modal-title-{{ s.id }}">{{ s.title }}</h2>
+          {{ submission_detail(s, students or {}, themes, reg, modal=True) }}
+          <div class="reg-modal-actions">
+            {% for a in s._actions %}
+              <a class="btn btn-sm {{ a.get('cls', 'btn-outline') }}" href="{{ a.url }}">{{ a.label }}</a>
+            {% endfor %}
+            {% if view_prefix %}
+              <a class="btn btn-sm btn-ghost" href="{{ view_prefix }}/{{ s.id }}">Open full page</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
   {% else %}
     {{ empty_state(empty_title, empty_text, empty_href, empty_cta) }}
   {% endif %}
@@ -182,21 +205,27 @@
   {% endif %}
 {%- endmacro %}
 
-{% macro submission_detail(sub, students, themes) -%}
+{% macro submission_detail(sub, students, themes, reg=None, modal=False) -%}
   <div class="review-meta">
     {{ paper_type_badge(sub.paper_type) }}
     <span class="badge badge-type">{{ sub.theme }} · {{ theme_name(sub.theme, themes) }}</span>
     {{ status_badge(sub.status) }}
   </div>
-  <h2 class="review-head">Paper</h2>
+  {% if not modal %}
+    <h2 class="review-head">Paper</h2>
+  {% endif %}
   <dl class="reg-dl">
     <dt>Student</dt><dd>{{ (students.get(sub.user_id) or {}).get("name", "—") or "—" }}</dd>
     <dt>Email</dt><dd>{{ (students.get(sub.user_id) or {}).get("email", "—") or "—" }}</dd>
-    <dt>Title</dt><dd>{{ sub.title }}</dd>
+    {% if not modal %}<dt>Title</dt><dd>{{ sub.title }}</dd>{% endif %}
     <dt>Submitted</dt><dd>{{ (sub.created_at or "")[:10] }}</dd>
     <dt>Version</dt><dd>v{{ sub.version or 1 }}</dd>
+    <dt>Reviewer</dt><dd>{{ (students.get(sub.reviewer_id) or {}).get("name") or "—" }}</dd>
     {% if sub.round2_submitted_at %}
       <dt>Final submission</dt><dd>Submitted · {{ sub.round2_submitted_at[:10] }}</dd>
+    {% endif %}
+    {% if sub.presenting %}
+      <dt>Presenting</dt><dd>{{ "Presentation" if sub.presentation_format == "ppt" else "Poster" }}</dd>
     {% endif %}
     {% if sub.has_pdf %}
       <dt>PDF</dt>
@@ -209,6 +238,20 @@
     {% endif %}
   </dl>
   {{ author_list(sub.authors) }}
+
+  {% if reg %}
+    <h4 class="review-head">Participant details</h4>
+    <dl class="reg-dl">
+      <dt>Phone</dt><dd>{{ reg.phone or "—" }}</dd>
+      <dt>Category</dt><dd>{{ reg.participant_category or "—" }}</dd>
+      {% if reg.institute_name %}<dt>Institute</dt><dd>{{ reg.institute_name }}</dd>{% endif %}
+      {% if reg.company_name %}<dt>Company</dt><dd>{{ reg.company_name }}</dd>{% endif %}
+      {% if reg.department %}<dt>Department</dt><dd>{{ reg.department }}</dd>{% endif %}
+      {% if reg.institute_country or reg.company_country %}<dt>Country</dt><dd>{{ reg.institute_country or reg.company_country }}</dd>{% endif %}
+      <dt>Registration</dt>
+      <dd>{{ reg.status or "—" }}{% if reg.fee_paid %} · Fee paid{% endif %}</dd>
+    </dl>
+  {% endif %}
 
   {% if sub.feedback %}
     <div class="sub-review">

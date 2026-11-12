@@ -52,7 +52,7 @@
           feedback_subs, themes,
           "Nothing awaiting feedback",
           "Once a student submits under one of your themes, it appears here.",
-          "/incharge/dashboard", "Refresh", view_prefix="/incharge/submission", show_title=False) }}
+          "/incharge/dashboard", "Refresh", view_prefix="/incharge/submission", show_title=False, students=students, regs=regs) }}
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-round2" aria-labelledby="tab-round2"{% if active_tab != "round2" %} hidden{% endif %}>
@@ -64,7 +64,7 @@
           round2_subs, themes,
           "Nobody is mid-submission",
           "Papers whose feedback has been released appear here until the participant submits the final version.",
-          "/incharge/dashboard", "Refresh", view_prefix="/incharge/submission", show_title=False) }}
+          "/incharge/dashboard", "Refresh", view_prefix="/incharge/submission", show_title=False, students=students, regs=regs) }}
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-final" aria-labelledby="tab-final"{% if active_tab != "final" %} hidden{% endif %}>
@@ -76,7 +76,7 @@
           final_subs, themes,
           "Nothing awaiting a final decision",
           "Papers submitted for final review appear here.",
-          "/incharge/dashboard", "Refresh", view_prefix="/incharge/submission", show_title=False) }}
+          "/incharge/dashboard", "Refresh", view_prefix="/incharge/submission", show_title=False, students=students, regs=regs) }}
     </div>
 
     <div class="panel tab-panel" role="tabpanel" id="panel-decided" aria-labelledby="tab-decided"{% if active_tab != "decided" %} hidden{% endif %}>
@@ -87,7 +87,7 @@
           done_subs, themes,
           "No decisions yet",
           "Selected / Not Selected decisions will be listed here.",
-          "/incharge/dashboard", "Refresh", view_prefix="/incharge/submission", show_title=False) }}
+          "/incharge/dashboard", "Refresh", view_prefix="/incharge/submission", show_title=False, students=students, regs=regs) }}
     </div>
   </div>
 </section>
@@ -95,5 +95,6 @@
 
 {% block scripts %}
 <script src="/static/js/tabs.js" defer></script>
+<script src="/static/js/reg_modal.js" defer></script>
 <noscript><style>[role="tabpanel"][hidden]{display:block !important;}</style></noscript>
 {% endblock %}
