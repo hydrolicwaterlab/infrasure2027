@@ -25,18 +25,17 @@
 #              Design; Pavement/Traffic/Transportation; Surveying &
 #              Geoinformatics; Future Construction Materials; Digital Twin
 #              & AI/ML; Energy Recovery) — see site_config.py
-# Purpose:     Conference information, call for contributions (max 2 per
-#              student), two-round review, registration & peer-review portal.
+# Purpose:     Conference information, call for contributions (no submission
+#              cap), two-round review, registration & peer-review portal.
 #              Public pages are crawlable; auth panels are not.
-# Timeline:    Abstract open 10 Sep 2026 → Closes 15 Oct 2026 → Acceptance
-#              30 Oct 2026 → Full paper 30 Nov 2026 → Review 10 Dec 2026 →
-#              Final paper 20 Dec 2026 → Early Bird 31 Dec 2026 → Conference
-#              22-24 Jan 2027
+# Timeline:    Submissions open 10 Sep 2026 → Close 20 Nov 2026 →
+#              Review outcomes 10 Dec 2026 → Final submission 20 Dec 2026 →
+#              Early bird registration 31 Dec 2026 → Conference 22-24 Jan 2027
 # Fees:        Indian Students ₹2,000 EB / ₹3,000 Std; Faculty/Research
 #              Scientist/Govt. Org. ₹5,000/₹6,000; Consultant/Other ₹6,000/
 #              ₹8,000; Foreign Delegates/Authors US $150/$200; No refunds.
 # Generated:   2026-09-12 for INFRASURE 2027
-# Updated:     2026-09-12 — timeline, fees, no-refund policy
+# Updated:     2026-11-16 — round 1 submission deadline extended to 20 Nov 2026
 # ========================================================================
 # IIT Kharagpur | Department of Civil Engineering
 # ========================================================================

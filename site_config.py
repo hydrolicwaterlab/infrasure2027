@@ -254,7 +254,7 @@ SITE_CONFIG = {
     },
     "cfp_timeline": [
         {"label": "Submission opens", "date": "10 Sep 2026"},
-        {"label": "Submission closes", "date": "15 Oct 2026"},
+        {"label": "Submission closes", "date": "20 Nov 2026"},
         {"label": "Review outcomes", "date": "10 Dec 2026"},
         {"label": "Final submission", "date": "20 Dec 2026"},
         {"label": "Early bird registration", "date": "31 Dec 2026"},
