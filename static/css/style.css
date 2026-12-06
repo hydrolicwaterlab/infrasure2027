@@ -2285,6 +2285,14 @@ button.subnav-link.is-active { background: var(--green-900); color: var(--white)
   cursor: not-allowed !important;
   position: relative;
 }
+/* Disabled buttons read as grey, not as a faded accent CTA */
+.btn.btn-disabled-temp,
+.btn.btn-disabled-temp:hover {
+  background: #6b7280 !important;
+  color: #f9fafb !important;
+  box-shadow: none !important;
+  opacity: 0.75 !important;
+}
 .register-soon-note {
   font-size: 0.82rem;
   color: var(--muted);

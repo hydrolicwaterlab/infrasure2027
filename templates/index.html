@@ -93,15 +93,13 @@
       {% if site_state.registration_open %}
         <a class="btn btn-accent btn-lg hero-btn" href="/registerinfrasure">Register now</a>
       {% else %}
-        <a class="btn btn-accent btn-lg hero-btn btn-disabled-temp" href="/register" title="Registration will start soon" aria-disabled="true" tabindex="-1">Register now</a>
+        <span class="btn btn-lg hero-btn btn-disabled-temp" aria-disabled="true">Register now</span>
       {% endif %}
       <a class="hero-link" href="#submit">Submit your work <span aria-hidden="true">&rarr;</span></a>
       <a class="hero-link" href="/sponsorship">Become a sponsor <span aria-hidden="true">&rarr;</span></a>
     </div>
     {% if site_state.registration_open %}
       <p class="register-soon-note" style="margin-top:10px; color: rgba(255,255,255,.9); text-shadow: 0 1px 8px rgba(0,0,0,.45);">Registration is open — create your account to get started</p>
-    {% else %}
-      <p class="register-soon-note" style="margin-top:10px; color: rgba(255,255,255,.9); text-shadow: 0 1px 8px rgba(0,0,0,.45);">Registration will start soon</p>
     {% endif %}
   </div>
 </section>
