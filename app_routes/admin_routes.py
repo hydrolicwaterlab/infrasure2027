@@ -1,13 +1,17 @@
 """Master admin routes — god view: stats, users, incharges, submissions, registrations, announcements, faqs."""
 import csv
 import io
+import os
+from tempfile import NamedTemporaryFile
+from threading import Lock
 from datetime import date
 
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi.responses import FileResponse, Response
 
 from app_routes.schemas import AnnouncementForm, FaqCategoryForm, FaqForm, InchargeForm, PasswordForm, clean_themes, validate
 from app_routes.service import (
+    PAYMENT_PDF,
     SITE_FLAG_HINTS,
     SITE_FLAG_LABELS,
     announcements_list,
@@ -27,6 +31,10 @@ from app_routes.service import (
     filter_submissions,
     find_user,
     find_registration,
+    now,
+    payment_eligible,
+    payment_settings,
+    payment_screenshot_path,
     delete_user_and_data,
     rename_category,
     reset_user_password,
@@ -44,10 +52,11 @@ from app_routes.service import (
     toggle_user_active,
     update_announcement,
     update_faq,
+    valid_payment_url,
 )
 from app_routes.utils import flash_response, render_msg
 from auth import require_role
-from db import load, one
+from db import insert, load, one, update
 from otp import send_credentials_email
 from site_config import SITE_CONFIG
 
@@ -200,6 +209,14 @@ def submissions(
     )
 
 
+def _csv_cell(value):
+    """Keep user-entered text from being interpreted as a spreadsheet formula."""
+    if isinstance(value, str) and (value.startswith(("\t", "\r", "\n"))
+                                   or value.lstrip().startswith(("=", "+", "-", "@", "＝", "＋", "－", "＠"))):
+        return "'" + value
+    return value
+
+
 @router.get("/submissions/export")
 def submissions_export(
     user: dict = Depends(ADMIN),
@@ -231,7 +248,7 @@ def submissions_export(
             " — ".join(part for part in (a.get("name"), a.get("designation"), a.get("affiliation"), a.get("email")) if part)
             for a in (s.get("authors") or [])
         )
-        writer.writerow([
+        cells = [
             s.get("id", ""),
             STAGE_LABELS[stage],
             s.get("status", ""),
@@ -261,7 +278,8 @@ def submissions_export(
             s.get("presentation_format", ""),
             reg.get("status", ""),
             "Yes" if reg.get("fee_paid") else "No",
-        ])
+        ]
+        writer.writerow(_csv_cell(cell) for cell in cells)
 
     filename = f"infrasure-submissions-{stage}-{date.today().isoformat()}.csv"
     return Response(
@@ -284,6 +302,95 @@ def submission_format(
     if err:
         return flash_response("/admin/submissions", err)
     return flash_response(f"/incharge/submission/{sid}", "presentation_format_saved")
+
+
+# ---------- payment settings and reports ----------
+
+_PAYMENT_SETTINGS_LOCK = Lock()
+_MAX_PAYMENT_PDF_BYTES = 10 * 1024 * 1024
+
+@router.get("/payments")
+def payments(request: Request, user: dict = Depends(ADMIN), q: str = ""):
+    q = q.strip()
+    email_query = q.casefold()
+    reports = sorted(
+        (r for r in load("registrations")
+         if r.get("payment_report") and email_query in (r.get("email") or "").casefold()),
+        key=lambda r: r["payment_report"]["submitted_at"], reverse=True,
+    )
+    admins = {u["id"]: u["name"] for u in load("users") if u["role"] == "master_admin"}
+    url, pdf = payment_settings()
+    return render_msg(request, "admin/payments.html", user=user, reports=reports, admins=admins, q=q,
+                      payment_url=url, has_payment_pdf=pdf is not None)
+
+
+@router.get("/payments/instructions.pdf")
+def view_payment_instructions(user: dict = Depends(ADMIN)):
+    _, pdf = payment_settings()
+    if pdf is None:
+        return flash_response("/admin/payments", "payment_pdf_missing")
+    return FileResponse(pdf, media_type="application/pdf", filename="payment-instructions.pdf",
+                        content_disposition_type="inline", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/payments/settings")
+def save_payment_settings(
+    user: dict = Depends(ADMIN),
+    portal_url: str = Form(""),
+    instructions: UploadFile | None = File(None),
+):
+    portal_url = portal_url.strip()
+    if not valid_payment_url(portal_url):
+        return flash_response("/admin/payments", "payment_invalid_url")
+    content = None
+    if instructions and instructions.filename:
+        content = instructions.file.read(_MAX_PAYMENT_PDF_BYTES + 1)
+        if (len(content) > _MAX_PAYMENT_PDF_BYTES or not content.startswith(b"%PDF-")
+                or not content.rstrip().endswith(b"%%EOF")):
+            return flash_response("/admin/payments", "payment_invalid_pdf")
+
+    with _PAYMENT_SETTINGS_LOCK:
+        _, current_pdf = payment_settings()
+        if content is None and current_pdf is None:
+            return flash_response("/admin/payments", "payment_pdf_missing")
+        if content is not None:
+            with NamedTemporaryFile(dir=PAYMENT_PDF.parent, suffix=".tmp", delete=False) as temp:
+                try:
+                    temp.write(content)
+                    temp.close()
+                    os.replace(temp.name, PAYMENT_PDF)
+                finally:
+                    if os.path.exists(temp.name):
+                        os.unlink(temp.name)
+        fields = {"portal_url": portal_url, "updated_by": user["id"], "updated_at": now()}
+        if update("site_state", "payment_settings", fields) is None:
+            insert("site_state", {"id": "payment_settings", **fields}, prefix="x")
+    return flash_response("/admin/payments", "payment_settings_saved")
+
+
+@router.get("/payments/{rid}/screenshot")
+def view_payment_screenshot(rid: str, user: dict = Depends(ADMIN)):
+    reg = find_registration(rid)
+    path = payment_screenshot_path((reg or {}).get("payment_report") or {})
+    if path is None or not path.is_file():
+        return Response(status_code=404)
+    suffix = path.suffix
+    return FileResponse(path, media_type="image/png" if suffix == ".png" else "image/jpeg",
+                        filename=f"payment-screenshot{suffix}", content_disposition_type="inline",
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.post("/payments/{rid}/approve")
+def approve_payment(rid: str, user: dict = Depends(ADMIN)):
+    reg = find_registration(rid)
+    report = (reg or {}).get("payment_report") or {}
+    if not payment_eligible(reg) or report.get("status") != "pending":
+        return flash_response("/admin/payments", "payment_not_pending")
+    approved = {**report, "status": "approved", "approved_by": user["id"], "approved_at": now()}
+    saved = update("registrations", rid, {"payment_report": approved, "fee_paid": True},
+                   where=lambda row: payment_eligible(row) and not row.get("fee_paid")
+                   and row.get("payment_report") == report)
+    return flash_response("/admin/payments", "payment_approved" if saved else "payment_not_pending")
 
 
 # ---------- registrations ----------

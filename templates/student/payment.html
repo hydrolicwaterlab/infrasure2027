@@ -3,63 +3,65 @@
 {% block title %}Payment — {{ config.name }}{% endblock %}
 {% block content %}
 <section class="page-head page-head-compact">
-  <div class="container">
-    <p class="eyebrow eyebrow-on-dark">Participant portal · Payment</p>
-    <h1 class="display display-on-dark">Conference payment.</h1>
-    <p class="page-head-sub">The fee is charged per presentation you chose to give.</p>
+  <div class="container payment-container">
+    <p class="eyebrow eyebrow-on-dark">Participant portal</p>
+    <h1 class="display display-on-dark">Conference payment</h1>
+    <p class="page-head-sub">Review your presentations and registration fee.</p>
   </div>
 </section>
 
-<section class="form-section">
-  <div class="container container-narrow">
-    {% if reg.fee_paid %}
-      <div class="panel form-card">
-        <div class="empty-state">
-          <p class="empty-title">Payment received</p>
-          <p>Your registration fee is marked paid. See you at {{ config.name }}!</p>
-        </div>
-        <div class="form-actions"><a class="btn btn-primary" href="/participant/dashboard">Back to dashboard</a></div>
+<div class="container payment-container payment-layout">
+  <section class="panel payment-panel" aria-labelledby="payment-presentations">
+    <div class="payment-participant">
+      <div>
+        <p class="payment-name">{{ reg.full_name }}</p>
+        <p class="payment-meta">{{ reg.email }}</p>
       </div>
+      <div class="payment-registration">
+        <span class="payment-meta">Registration</span>
+        {{ ui.status_badge(reg.status) }}
+      </div>
+    </div>
+
+    <h2 class="panel-title" id="payment-presentations">Presentations included ({{ count }})</h2>
+    {% if presenting %}
+      <ul class="payment-papers">
+        {% for paper in presenting %}
+          <li>
+            <p class="payment-paper-title">{{ paper.title }}</p>
+            <div class="payment-paper-meta">
+              {{ ui.paper_type_badge(paper.paper_type) }}
+              <span class="payment-meta">{{ "Presentation" if paper.presentation_format == "ppt" else "Poster" if paper.presentation_format == "poster" else "Format pending" }}</span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
     {% else %}
-      <div class="panel form-card">
-        <div class="panel-head"><h2 class="panel-title">Registration summary</h2></div>
-        <dl class="reg-dl">
-          <dt>Name</dt><dd>{{ reg.full_name }}</dd>
-          <dt>Email</dt><dd>{{ reg.email }}</dd>
-          <dt>Registration status</dt><dd>{{ ui.status_badge(reg.status) }}</dd>
-        </dl>
-
-        <h3 class="review-head">Presentations selected to present — {{ count }}</h3>
-        {% if presenting %}
-          <ul class="rules-list">
-            {% for s in presenting %}
-              <li>{{ ui.paper_type_badge(s.paper_type) }} {{ s.title }} — {{ "Presentation" if s.presentation_format == "ppt" else "Poster" }}</li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="side-note">You haven't opted in to present any paper yet. <a href="/participant/dashboard">Choose on your dashboard</a>.</p>
-        {% endif %}
-
-        <dl class="reg-dl">
-          <dt>Fee</dt>
-          <dd>
-            {% if unit %}
-              <strong>{{ count }} × {{ unit.display }} = {{ '₹' if unit.currency == 'INR' else '$' }}{{ '{:,}'.format(total_value) }}</strong>
-              <small class="cell-sub">{{ unit.label }} · {{ "Early bird" if unit.period == "early" else "Standard" }}</small>
-            {% else %}
-              <strong>{{ count }} × per-presentation fee</strong><small class="cell-sub">Amount to be announced — online payment integration arrives later.</small>
-            {% endif %}
-          </dd>
-        </dl>
-
-        <form method="post" action="/participant/payment" class="form-actions">
-          {{ ui.csrf_field() }}
-          <button class="btn btn-primary btn-lg" type="submit" {% if not count %}disabled{% endif %}>Pay now</button>
-          <a class="btn btn-ghost btn-lg" href="/participant/dashboard">Back to dashboard</a>
-        </form>
-        <p class="field-hint">This is a simulated payment — no real charge happens yet.</p>
-      </div>
+      <p class="payment-meta">Choose at least one accepted paper to present from your dashboard.</p>
     {% endif %}
-  </div>
-</section>
+  </section>
+
+  <section class="panel payment-panel payment-totals" aria-labelledby="payment-fee">
+    <h2 class="panel-title" id="payment-fee">Fee summary</h2>
+    {% if unit and count %}
+      <p class="payment-meta">{{ unit.label }} · {{ "Early bird" if unit.period == "early" else "Standard" }}</p>
+      <dl class="payment-breakdown">
+        <div><dt>Fee per presentation</dt><dd>{{ unit.display }}</dd></div>
+        <div><dt>Presentations</dt><dd>{{ count }}</dd></div>
+        <div class="payment-total">
+          <dt>Total due</dt><dd>{{ '₹' if unit.currency == 'INR' else '$' }}{{ '{:,}'.format(total_value) }}</dd>
+        </div>
+      </dl>
+    {% elif count %}
+      <p class="payment-meta">The fee for your registration is unavailable.</p>
+    {% endif %}
+
+    {% if total_value and payment_url %}
+      <a class="btn btn-primary btn-block" href="/participant/payment/report">Continue to payment instructions</a>
+    {% elif total_value %}
+      <p class="payment-notice">Payment instructions are not available yet.</p>
+    {% endif %}
+    <a class="btn btn-outline btn-block" href="/participant/dashboard">Back to dashboard</a>
+  </section>
+</div>
 {% endblock %}

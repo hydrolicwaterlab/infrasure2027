@@ -21,6 +21,19 @@ from starlette.responses import PlainTextResponse
 load_dotenv()
 
 CSRF_COOKIE = "csrf_token"
+_MIB = 1024 * 1024
+_PAPER_UPLOAD = re.compile(r"/participant/(?:apply|(?:edit|round2)/[^/]+)/?")
+
+
+def _body_limit(path: str) -> int:
+    path = path.rstrip("/")
+    if path == "/participant/payment/report":
+        return 6 * _MIB
+    if path == "/admin/payments/settings":
+        return 11 * _MIB
+    if _PAPER_UPLOAD.fullmatch(path):
+        return 26 * _MIB
+    return _MIB
 
 CSP = (
     "default-src 'self'; "
@@ -52,6 +65,11 @@ class SecurityHeadersMiddleware:
         async def send_wrapper(message):
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
+                area = scope["path"].lstrip("/").split("/", 1)[0]
+                if area in {"admin", "participant", "incharge", "reviewer", "pdf",
+                            "logininfrasure", "registerinfrasure", "forgotpassword"}:
+                    headers["Cache-Control"] = "no-store"
+                    headers["Cross-Origin-Resource-Policy"] = "same-origin"
                 headers["X-Frame-Options"] = "SAMEORIGIN"
                 headers["X-Content-Type-Options"] = "nosniff"
                 headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -119,23 +137,27 @@ class CSRFProtectMiddleware:
             set_cookie = True
 
         if scope["method"] in ("POST", "PUT", "PATCH", "DELETE"):
-            body = b""
+            limit = _body_limit(scope["path"])
+            body = bytearray()
             while True:
                 message = await receive()
                 if message["type"] != "http.request":
-                    break
-                body += message.get("body", b"")
+                    return
+                chunk = message.get("body", b"")
+                if len(body) + len(chunk) > limit:
+                    return await PlainTextResponse("Request body too large", status_code=413)(scope, receive, send)
+                body.extend(chunk)
                 if not message.get("more_body", False):
                     break
             submitted = _extract_token(body)
-            if not submitted or not secrets.compare_digest(submitted, token):
+            if not submitted or not submitted.isascii() or not token.isascii() or not secrets.compare_digest(submitted, token):
                 response = PlainTextResponse("Forbidden", status_code=403)
                 if set_cookie:
                     response.raw_headers.append(
                         (b"set-cookie", _csrf_cookie_header(token).encode("latin-1"))
                     )
                 return await response(scope, receive, send)
-            receive = _body_replay(body)
+            receive = _body_replay(bytes(body))
 
         async def send_wrapper(message):
             if message["type"] == "http.response.start" and set_cookie:

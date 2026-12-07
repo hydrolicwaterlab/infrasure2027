@@ -1,76 +1,64 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% import "_macros.html" as ui with context %}
 {% block title %}Reviewers — Admin — {{ config.name }}{% endblock %}
-{% block content %}
+{% set admin_section = "reviewers" %}
+{% block admin_heading %}Reviewers{% endblock %}
+{% block admin_description %}Create accounts and manage reviewer theme assignments.{% endblock %}
+{% block admin_content %}
+<div class="form-card panel">
+  {% include "_form_errors.html" %}
+  <h2 class="panel-title">Create a reviewer</h2>
+  <form method="post" action="/admin/reviewers/create" class="admin-account-form" novalidate>
+    {{ ui.csrf_field() }}
+    <div class="field"><label for="name">Full name</label><input type="text" id="name" name="name" value="{{ values.name or '' }}" required /></div>
+    <div class="field"><label for="email">Email</label><input type="email" id="email" name="email" value="{{ values.email or '' }}" required /></div>
+    <div class="field"><label for="password">Temporary password</label><input type="password" id="password" name="password" minlength="8" required /></div>
+    <fieldset class="field checkbox-field">
+      <legend>Assign themes</legend>
+      <div class="check-grid check-grid-3">
+        {% for t in themes %}
+          <label class="check"><input type="checkbox" name="themes" value="{{ t.label }}" {% if t.label in (values.themes or []) %}checked{% endif %} /> <span>{{ t.label }} — {{ t.name }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">Create reviewer</button></div>
+  </form>
+</div>
 
-<section class="page-head page-head-compact">
-  <div class="container">
-    <p class="eyebrow eyebrow-on-dark">Admin · Reviewers</p>
-    <h1 class="display display-on-dark">Reviewer accounts.</h1>
-    <p class="page-head-sub">Create reviewer accounts and keep their theme assignments in sync. Reviewers review submissions assigned by theme incharges.</p>
-  </div>
-</section>
-
-<section class="dash-section">
-  <div class="container">
-    <div class="admin-top">{{ ui.admin_nav("reviewers") }}</div>
-
-    <div class="form-card panel">
-      {% include "_form_errors.html" %}
-      <h2 class="panel-title">Create a reviewer</h2>
-      <form method="post" action="/admin/reviewers/create" class="form-grid" novalidate>
-        {{ ui.csrf_field() }}
-        <div class="field"><label for="name">Full name</label><input type="text" id="name" name="name" value="{{ values.name or '' }}" required /></div>
-        <div class="field"><label for="email">Email</label><input type="email" id="email" name="email" value="{{ values.email or '' }}" required /></div>
-        <div class="field"><label for="password">Temporary password</label><input type="password" id="password" name="password" minlength="8" required /></div>
-        <fieldset class="field checkbox-field">
-          <legend>Assign themes</legend>
-          <div class="check-grid check-grid-3">
-            {% for t in themes %}
-              <label class="check"><input type="checkbox" name="themes" value="{{ t.label }}" {% if t.label in (values.themes or []) %}checked{% endif %} /> <span>{{ t.label }} — {{ t.name }}</span></label>
-            {% endfor %}
-          </div>
-        </fieldset>
-        <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">Create reviewer</button></div>
-      </form>
+<div class="panel">
+  <div class="panel-head"><h2 class="panel-title">Current reviewers</h2></div>
+  {{ ui.search_bar("/admin/reviewers", q) }}
+  {% if reviewers %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Name</th><th>Email</th><th>Assigned themes</th><th class="th-actions"></th></tr></thead>
+        <tbody>
+          {% for r in reviewers %}
+            <tr>
+              <td><span class="cell-title">{{ r.name }}</span>{{ ui.active_badge(r) }}</td>
+              <td>{{ r.email }}</td>
+              <td>
+                <form method="post" action="/admin/reviewers/{{ r.id }}/themes" class="inline-themes">
+                  {{ ui.csrf_field() }}
+                  <div class="check-grid check-grid-inline">
+                    {% for t in themes %}
+                      <label class="check"><input type="checkbox" name="themes" value="{{ t.label }}" {% if t.label in r.themes %}checked{% endif %} /> {{ t.label }}</label>
+                    {% endfor %}
+                  </div>
+                  <button class="btn btn-sm btn-outline" type="submit">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-
-    <div class="panel">
-      <div class="panel-head"><h2 class="panel-title">Current reviewers</h2></div>
-      {{ ui.search_bar("/admin/reviewers", q) }}
-      {% if reviewers %}
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Name</th><th>Email</th><th>Assigned themes</th><th class="th-actions"></th></tr></thead>
-            <tbody>
-              {% for r in reviewers %}
-                <tr>
-                  <td><span class="cell-title">{{ r.name }}</span>{{ ui.active_badge(r) }}</td>
-                  <td>{{ r.email }}</td>
-                  <td>
-                    <form method="post" action="/admin/reviewers/{{ r.id }}/themes" class="inline-themes">
-                      {{ ui.csrf_field() }}
-                      <div class="check-grid check-grid-inline">
-                        {% for t in themes %}
-                          <label class="check"><input type="checkbox" name="themes" value="{{ t.label }}" {% if t.label in r.themes %}checked{% endif %} /> {{ t.label }}</label>
-                        {% endfor %}
-                      </div>
-                      <button class="btn btn-sm btn-outline" type="submit">Save</button>
-                    </form>
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        {% if q %}
-          {{ ui.empty_state("No reviewers match", "No reviewer found for “%s” — try a different email or clear search." % q, "/admin/reviewers", "Clear search") }}
-        {% else %}
-          {{ ui.empty_state("No reviewers yet", "Create the first reviewer with the form above.", None) }}
-        {% endif %}
-      {% endif %}
-    </div>
-  </div>
-</section>
+  {% else %}
+    {% if q %}
+      {{ ui.empty_state("No reviewers match", "No reviewer found for “%s” — try a different email or clear search." % q, "/admin/reviewers", "Clear search") }}
+    {% else %}
+      {{ ui.empty_state("No reviewers yet", "Create the first reviewer with the form above.", None) }}
+    {% endif %}
+  {% endif %}
+</div>
 {% endblock %}

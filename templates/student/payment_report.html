@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Report payment — {{ config.name }}{% endblock %}
+{% block content %}
+<section class="page-head page-head-compact payment-report-head">
+  <div class="container payment-container">
+    <h1 class="display display-on-dark">Report your payment</h1>
+    <p class="page-head-sub">Conference registration · {{ count }} presentation{{ 's' if count != 1 else '' }}</p>
+  </div>
+</section>
+
+<div class="container payment-container payment-layout payment-report-layout">
+  <section class="panel payment-panel payment-instructions" aria-labelledby="payment-instructions-title">
+    <h2 class="panel-title" id="payment-instructions-title">Payment instructions</h2>
+    <dl class="payment-breakdown">
+      <div class="payment-total">
+        <dt>Total due</dt><dd>{{ unit.currency }} {{ '{:,}'.format(total_value) }}</dd>
+      </div>
+    </dl>
+    <p>Read the guide, pay on the external website, then return here with your payment confirmation.</p>
+    <div class="payment-instruction-actions">
+      <a class="btn btn-outline btn-block" href="/participant/payment/instructions.pdf" target="_blank" rel="noopener">Open instructions (PDF)</a>
+      <a class="btn btn-primary btn-block" href="{{ payment_url }}" target="_blank" rel="noopener noreferrer">Open payment website</a>
+    </div>
+  </section>
+
+  <section class="panel payment-panel payment-details" aria-labelledby="payment-details-title">
+    <h2 class="panel-title" id="payment-details-title">Payment details</h2>
+    {% include "_form_errors.html" %}
+    {% set fields = values or {} %}
+    <form method="post" action="/participant/payment/report" enctype="multipart/form-data">
+      {{ ui.csrf_field() }}
+      <div class="payment-fields">
+        <div class="field payment-wide-field">
+          <label for="reference">Transaction reference</label>
+          <input id="reference" name="reference" required maxlength="120" value="{{ fields.get('reference', '') }}">
+        </div>
+        <div class="field">
+          <label for="paid_on">Payment date</label>
+          <input id="paid_on" name="paid_on" type="date" required value="{{ fields.get('paid_on', '') }}">
+        </div>
+        <div class="field">
+          <label for="amount">Amount paid ({{ unit.currency }})</label>
+          <input id="amount" name="amount" inputmode="decimal" required maxlength="12" value="{{ fields.get('amount', '') }}">
+        </div>
+        <div class="field payment-wide-field payment-proof">
+          <label for="screenshot">Payment confirmation screenshot</label>
+          <input id="screenshot" name="screenshot" type="file" accept="image/png,image/jpeg" required aria-describedby="screenshot-hint">
+          <p class="field-hint" id="screenshot-hint">PNG or JPEG, up to 5 MB. Include the transaction reference and amount. Hide any card or bank account details.</p>
+        </div>
+      </div>
+      <p class="payment-notice">Review usually takes 4 days. Submitting locks your registration and presentation choices. You can submit one payment report.</p>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Submit payment report</button>
+        <a class="btn btn-outline" href="/participant/dashboard">Back to dashboard</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,8 +1,11 @@
 """Student routes — dashboard, participant info, paper submission, revision, presentation choice, payment."""
 import re
+from datetime import date
+from decimal import Decimal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from app_routes.schemas import (
     PAPER_TYPES,
@@ -13,13 +16,16 @@ from app_routes.schemas import (
     validate,
 )
 from app_routes.service import (
+    MAX_PAYMENT_SCREENSHOT_BYTES,
+    PAYMENT_SCREENSHOT_DIR,
     current_view,
     has_selected_submission,
     info_complete,
     now,
     paper_view,
-    payable_amount,
+    unit_fee,
     payment_eligible,
+    payment_settings,
     presenting_count,
     presenting_submissions,
     registration_for,
@@ -32,13 +38,19 @@ from app_routes.service import (
     update_paper,
 )
 from app_routes.utils import flash_response, flash_text, render, render_msg
-from auth import require_role
+from auth import Redirect, require_role
 from db import insert, one, update
 from otp import latest_otp_payload, send_otp, verify_otp
 
 router = APIRouter(prefix="/participant")
 
 PAPER_TYPE_LABELS = {"full_paper": "Full Paper", "extended_abstract": "Extended Abstract"}
+
+
+def _require_portal_editable(user: dict = Depends(require_role("student"))) -> None:
+    reg = registration_for(user)
+    if reg and (reg.get("payment_report") or reg.get("fee_paid")):
+        raise Redirect("/participant/dashboard?msg=payment_locked")
 
 
 def _split_phone(v: str) -> tuple[str, str]:
@@ -155,7 +167,7 @@ def dashboard(request: Request, user: dict = Depends(require_role("student"))):
 
 # ---------- participant info (required before applying) ----------
 
-@router.get("/info")
+@router.get("/info", dependencies=[Depends(_require_portal_editable)])
 def info_form(request: Request, user: dict = Depends(require_role("student"))):
     if not site_flag("registration_open"):
         return flash_response("/participant/dashboard", "registration_closed")
@@ -184,7 +196,7 @@ def info_form(request: Request, user: dict = Depends(require_role("student"))):
                   account_is_personal=account_is_personal)
 
 
-@router.post("/info")
+@router.post("/info", dependencies=[Depends(_require_portal_editable)])
 def info_submit(
     request: Request,
     user: dict = Depends(require_role("student")),
@@ -281,7 +293,7 @@ def info_submit(
     return flash_response("/participant/dashboard", "attendance_created")
 
 
-@router.post("/verifyotp")
+@router.post("/verifyotp", dependencies=[Depends(_require_portal_editable)])
 def verify_institute_otp(
     request: Request,
     user: dict = Depends(require_role("student")),
@@ -318,7 +330,7 @@ def verify_institute_otp(
 
 # ---------- paper submission (round 1) ----------
 
-@router.get("/apply")
+@router.get("/apply", dependencies=[Depends(_require_portal_editable)])
 def apply_form(request: Request, user: dict = Depends(require_role("student")), type: str = ""):
     if not site_flag("paper_submission_open"):
         return flash_response("/participant/dashboard", "paper_closed")
@@ -330,7 +342,7 @@ def apply_form(request: Request, user: dict = Depends(require_role("student")), 
                   values=_paper_form_values("", type, "", "", [{}]), user=user)
 
 
-@router.post("/apply")
+@router.post("/apply", dependencies=[Depends(_require_portal_editable)])
 async def apply_submit(
     request: Request,
     user: dict = Depends(require_role("student")),
@@ -362,7 +374,7 @@ async def apply_submit(
     return flash_response("/participant/dashboard", "paper_submitted")
 
 
-@router.get("/edit/{sid}")
+@router.get("/edit/{sid}", dependencies=[Depends(_require_portal_editable)])
 def edit_form(request: Request, sid: str, user: dict = Depends(require_role("student"))):
     sub, redir = _owned_submission(user, sid)
     if redir:
@@ -378,7 +390,7 @@ def edit_form(request: Request, sid: str, user: dict = Depends(require_role("stu
                   values=values, user=user)
 
 
-@router.post("/edit/{sid}")
+@router.post("/edit/{sid}", dependencies=[Depends(_require_portal_editable)])
 async def edit_submit(
     request: Request,
     sid: str,
@@ -416,13 +428,15 @@ def submission_detail(request: Request, sid: str, user: dict = Depends(require_r
     sub, redir = _owned_submission(user, sid)
     if redir:
         return redir
+    reg = registration_for(user)
     return render(request, "student/submission.html", user=user, sub=paper_view(sub),
+                  registration_locked=bool(reg and (reg.get("payment_report") or reg.get("fee_paid"))),
                   students=students_map())
 
 
 # ---------- round 2 submission (after feedback) ----------
 
-@router.get("/round2/{sid}")
+@router.get("/round2/{sid}", dependencies=[Depends(_require_portal_editable)])
 def round2_form(request: Request, sid: str, user: dict = Depends(require_role("student"))):
     sub, redir = _owned_submission(user, sid)
     if redir:
@@ -436,7 +450,7 @@ def round2_form(request: Request, sid: str, user: dict = Depends(require_role("s
                   values=values, students=students_map())
 
 
-@router.post("/round2/{sid}")
+@router.post("/round2/{sid}", dependencies=[Depends(_require_portal_editable)])
 async def round2_submit(
     request: Request,
     sid: str,
@@ -466,7 +480,7 @@ async def round2_submit(
 
 # ---------- presentation choice (after selection) ----------
 
-@router.get("/submission/{sid}/present")
+@router.get("/submission/{sid}/present", dependencies=[Depends(_require_portal_editable)])
 def present_form(request: Request, sid: str, user: dict = Depends(require_role("student"))):
     sub, redir = _owned_submission(user, sid)
     if redir:
@@ -480,7 +494,7 @@ def present_form(request: Request, sid: str, user: dict = Depends(require_role("
                   values=values)
 
 
-@router.post("/submission/{sid}/present")
+@router.post("/submission/{sid}/present", dependencies=[Depends(_require_portal_editable)])
 def present_submit(
     request: Request,
     sid: str,
@@ -506,22 +520,32 @@ def present_submit(
     return flash_response(f"/participant/submission/{sid}", "presentation_saved")
 
 
-# ---------- payment (deferred; amount announced later) ----------
+# ---------- external payment reporting ----------
 
 def _payment_gate(user: dict):
-    """Shared payment checks. Returns (reg, flash_code | None)."""
+    reg = registration_for(user)
+    if reg and (reg.get("payment_report") or reg.get("fee_paid")):
+        return reg, "payment_locked"
     if not has_selected_submission(user):
         return None, "need_selected"
     if not site_flag("results_declared"):
         return None, "results_not_declared"
     if not site_flag("payment_open"):
         return None, "payment_closed"
-    reg = registration_for(user)
-    if not reg:
-        return None, "payment_ready"
     if not payment_eligible(reg):
         return None, "admin_approval_required"
     return reg, None
+
+
+def _payment_context(reg: dict, user: dict) -> dict:
+    papers = presenting_submissions(user)
+    unit = unit_fee(reg)
+    url, pdf = payment_settings()
+    return {
+        "reg": reg, "presenting": papers, "count": len(papers), "unit": unit,
+        "total_value": len(papers) * unit["value"] if unit else 0,
+        "payment_url": url if pdf else "",
+    }
 
 
 @router.get("/payment")
@@ -529,17 +553,95 @@ def payment_page(request: Request, user: dict = Depends(require_role("student"))
     reg, err = _payment_gate(user)
     if err:
         return flash_response("/participant/dashboard", err)
-    count, unit = payable_amount(user)
-    total_value = count * unit["value"] if unit else 0
-    return render_msg(request, "student/payment.html", msg=request.query_params.get("msg"),
-                      user=user, reg=reg, presenting=presenting_submissions(user),
-                      count=count, unit=unit, total_value=total_value)
+    return render_msg(request, "student/payment.html", user=user, **_payment_context(reg, user))
 
 
-@router.post("/payment")
-def payment_submit(request: Request, user: dict = Depends(require_role("student"))):
+@router.get("/payment/instructions.pdf")
+def payment_instructions(user: dict = Depends(require_role("student"))):
+    _, err = _payment_gate(user)
+    if err:
+        return flash_response("/participant/dashboard", err)
+    url, pdf = payment_settings()
+    if not url or not pdf:
+        return flash_response("/participant/payment", "payment_unavailable")
+    return FileResponse(pdf, media_type="application/pdf", filename="payment-instructions.pdf",
+                        content_disposition_type="inline", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/payment/report")
+def payment_report_page(request: Request, user: dict = Depends(require_role("student"))):
     reg, err = _payment_gate(user)
     if err:
         return flash_response("/participant/dashboard", err)
-    update("registrations", reg["id"], {"fee_paid": True})
-    return flash_response("/participant/payment", "fee_paid_success")
+    ctx = _payment_context(reg, user)
+    if not ctx["total_value"] or not ctx["payment_url"]:
+        return flash_response("/participant/payment", "payment_unavailable")
+    return render(request, "student/payment_report.html", user=user, **ctx)
+
+
+@router.post("/payment/report")
+def payment_report_submit(
+    request: Request,
+    user: dict = Depends(require_role("student")),
+    reference: str = Form(""),
+    paid_on: str = Form(""),
+    amount: str = Form(""),
+    screenshot: UploadFile | None = File(None),
+):
+    reg, err = _payment_gate(user)
+    if err:
+        return flash_response("/participant/dashboard", err)
+    ctx = _payment_context(reg, user)
+    if not ctx["total_value"] or not ctx["payment_url"]:
+        return flash_response("/participant/payment", "payment_unavailable")
+
+    reference, amount = reference.strip(), amount.strip()
+    values = {"reference": reference, "paid_on": paid_on, "amount": amount}
+    errors = []
+    if not reference or len(reference) > 120 or not reference.isprintable():
+        errors.append("Enter a transaction reference of up to 120 characters.")
+    try:
+        payment_date = date.fromisoformat(paid_on)
+        if payment_date > date.today():
+            raise ValueError
+    except ValueError:
+        errors.append("Enter a valid payment date that is today or earlier.")
+    if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", amount) or Decimal(amount) <= 0:
+        errors.append("Enter the amount paid, using up to two decimal places.")
+    proof = screenshot.file.read(MAX_PAYMENT_SCREENSHOT_BYTES + 1) if screenshot and screenshot.filename else b""
+    extension = ""
+    if not proof:
+        errors.append("Upload a screenshot showing the payment confirmation.")
+    elif len(proof) > MAX_PAYMENT_SCREENSHOT_BYTES:
+        errors.append("The payment screenshot must be 5 MB or smaller.")
+    elif proof.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR") and proof.endswith(b"IEND\xaeB`\x82"):
+        extension = "png"
+    elif proof.startswith(b"\xff\xd8\xff") and proof.endswith(b"\xff\xd9"):
+        extension = "jpg"
+    else:
+        errors.append("Upload the payment screenshot as a PNG or JPEG image.")
+    if errors:
+        return render(request, "student/payment_report.html", user=user, values=values, errors=errors, **ctx)
+
+    filename = f"{uuid4().hex}.{extension}"
+    report = {
+        "screenshot": filename,
+        "status": "pending", "reference": reference, "paid_on": payment_date.isoformat(),
+        "amount": f"{Decimal(amount):.2f}", "currency": ctx["unit"]["currency"],
+        "expected_amount": ctx["total_value"], "submitted_at": now(),
+        "papers": [
+            {"id": p["id"], "title": p["title"], "format": p.get("presentation_format", "")}
+            for p in ctx["presenting"]
+        ],
+    }
+    path = PAYMENT_SCREENSHOT_DIR / filename
+    saved = None
+    try:
+        PAYMENT_SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(proof)
+        saved = update("registrations", reg["id"], {"payment_report": report},
+                       where=lambda row: payment_eligible(row) and not row.get("payment_report") and not row.get("fee_paid"))
+    finally:
+        if saved is None:
+            path.unlink(missing_ok=True)
+    return flash_response("/participant/dashboard", "payment_reported" if saved else "payment_locked")

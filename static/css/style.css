@@ -2820,3 +2820,247 @@ body.reg-modal-open { overflow: hidden; }
 
 /* ---- Official template download links (Selection Round upload) ---- */
 .template-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 0; }
+
+/* Participant payment summary */
+.payment-container { max-width: 1120px; }
+
+.payment-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  align-items: start;
+  gap: 24px;
+  padding-block: 32px 64px;
+}
+
+.payment-panel { padding: clamp(18px, 3vw, 28px); }
+.payment-layout > .payment-panel + .payment-panel { margin-top: 0; }
+
+.payment-participant {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.payment-name,
+.payment-paper-title {
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.payment-meta { color: var(--muted); font-size: .95rem; }
+.payment-registration { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.payment-papers > li { padding-block: 16px; }
+.payment-papers > li + li { border-top: 1px solid var(--line); }
+.payment-paper-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.payment-panel > .panel-title { margin-bottom: 8px; }
+
+.payment-breakdown { margin-block: 16px; }
+.payment-breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 12px;
+  padding-block: 6px;
+}
+
+.payment-breakdown dd { text-align: right; font-variant-numeric: tabular-nums; }
+.payment-breakdown .payment-total {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 12px;
+  font-weight: 700;
+}
+.payment-total dd { font-family: var(--font-head); font-size: clamp(1.25rem, 2vw, 1.75rem); }
+.payment-notice { background: var(--tint); border-radius: var(--radius-sm); padding: 10px 12px; font-size: .95rem; }
+.payment-totals > .btn { margin-top: 12px; white-space: normal; text-align: center; }
+
+@media (max-width: 760px) {
+  .payment-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 20px 40px; }
+}
+
+/* Participant payment report */
+body:has(.payment-report-head) .site-header { position: relative; }
+.payment-report-layout { grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); }
+.payment-report-head .display { font-size: clamp(1.85rem, 4vw, 3rem); }
+.payment-instructions .payment-breakdown { margin-block: 14px; }
+.payment-instructions .payment-total { border-top: 0; margin: 0; padding: 10px 12px; background: var(--tint); border-radius: var(--radius-sm); }
+.payment-instructions .payment-total dd { font-size: 1.2rem; }
+.payment-instruction-actions { display: grid; gap: 10px; margin-top: 16px; }
+.payment-instruction-actions .btn { white-space: normal; text-align: center; }
+
+.payment-details > .panel-title { margin-bottom: 18px; }
+.payment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.payment-fields .field { min-width: 0; margin: 0; }
+.payment-wide-field { grid-column: 1 / -1; }
+.payment-proof { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.payment-proof input { width: 100%; max-width: 100%; }
+.payment-details .form-actions { margin-top: 18px; }
+
+@media (max-width: 760px) {
+  .payment-report-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .payment-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Admin payments */
+.admin-payment-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 390px);
+  align-items: start;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.admin-payment-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+
+.admin-payment-settings > .panel-title { margin-bottom: 18px; }
+.admin-payment-search .filter-bar { margin-bottom: 14px; }
+.admin-payment-settings .field { min-width: 0; }
+.admin-payment-settings input[type="file"] { font-size: .95rem; }
+.admin-payment-settings input::file-selector-button {
+  background: var(--tint);
+  color: var(--green-900);
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  margin-inline-end: 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.admin-payment-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.admin-payment-table-wrap { border-radius: var(--radius-lg); }
+.admin-payment-table { min-width: 510px; }
+.admin-payment-table tbody tr { cursor: pointer; }
+.admin-payment-table td { vertical-align: middle; }
+.admin-payment-open {
+  border: 0;
+  background: none;
+  color: var(--green-900);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-payment-open:hover { text-decoration: underline; }
+
+.admin-payment-dialog {
+  width: min(680px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-media);
+}
+.admin-payment-dialog::backdrop { background: rgba(18, 59, 74, .55); }
+.admin-payment-dialog .payment-participant { margin-bottom: 18px; }
+.admin-payment-close { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+body:has(.admin-payment-dialog[open]) { overflow: hidden; }
+.admin-payment-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin-bottom: 20px;
+}
+.admin-payment-facts dt { color: var(--muted); font-size: .9rem; }
+.admin-payment-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 850px) {
+  .admin-payment-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .admin-payment-facts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Conference administration */
+.admin-page-header {
+  padding-block: clamp(23px, 4vw, 38px);
+  background: var(--green-950);
+  color: var(--white);
+}
+.admin-page-header .eyebrow { margin-bottom: 8px; }
+.admin-page-header h1 { font-size: clamp(1.9rem, 4vw, 2.9rem); font-weight: 700; }
+.admin-page-description { margin-top: 8px; max-width: 68ch; color: #e0ebed; }
+.admin-page-description a { text-decoration: underline; text-underline-offset: .16em; }
+.admin-page-body { padding-block: 22px 68px; }
+.admin-workspace .admin-top { margin-bottom: 24px; }
+.admin-workspace .admin-nav {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 8px;
+  gap: 4px;
+}
+.admin-nav .subnav-link { border-radius: var(--radius-sm); padding: 8px 12px; }
+
+.admin-workspace .panel { padding: clamp(16px, 2.4vw, 28px); }
+.admin-workspace .panel.table-wrap { padding: 0; }
+.admin-workspace .panel-head { margin-bottom: 18px; }
+.admin-workspace .panel-head:has(.btn) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.admin-workspace .form-card { margin-top: 0; }
+.admin-workspace .form-card > .panel-title { margin-bottom: 16px; }
+.admin-workspace .form-actions, .admin-workspace .row-form { flex-wrap: wrap; }
+.admin-workspace .dash-grid { gap: 20px; }
+.admin-workspace .dash-grid + .panel { margin-top: 22px; }
+.admin-workspace .dash-col-side > .panel { margin-top: 0; }
+.admin-workspace .stat-cards { gap: 14px; margin-bottom: 24px; }
+.admin-workspace .stat-card { padding: clamp(14px, 2vw, 24px); }
+
+.admin-workspace .table-wrap { border: 1px solid var(--line); border-radius: var(--radius); }
+.admin-workspace .data-table th { background: var(--tint); color: var(--green-950); }
+.admin-workspace .data-table th, .admin-workspace .data-table td { padding: 10px 12px; }
+.admin-workspace .data-table tbody tr:focus-within { background: var(--paper); }
+.admin-workspace .filter-bar { padding: 12px; gap: 10px; align-items: end; margin-bottom: 16px; }
+.admin-workspace .filter-bar .f-inline {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.admin-workspace .filter-bar .f-inline :is(input, select) {
+  width: 100%;
+  min-width: 0 !important;
+  padding: 8px 10px;
+}
+.admin-workspace .email-search .f-inline { flex-basis: 200px; }
+.admin-workspace .tabs-bar { margin-bottom: 16px; }
+.admin-workspace .tabs-bar .subnav-link { border-radius: var(--radius-sm); padding: 7px 11px; }
+.admin-workspace .phase-row { padding-inline: 0; }
+.admin-workspace .phase-foot { padding-inline: 0; }
+
+.admin-account-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.admin-account-form > .field { margin: 0; min-width: 0; }
+.admin-account-form > :is(fieldset, .form-actions) { grid-column: 1 / -1; }
+.admin-workspace .admin-faq-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.admin-workspace .reg-modal { z-index: 150; }
+.admin-workspace .reg-modal-box { overscroll-behavior: contain; }
+
+@media (max-width: 720px) {
+  .admin-workspace .admin-nav .subnav-link { padding: 6px 9px; font-size: .85rem; }
+  .admin-workspace .dash-grid, .admin-workspace .admin-faq-grid, .admin-account-form { grid-template-columns: minmax(0, 1fr); }
+  .admin-workspace .phase-row { flex-wrap: wrap; gap: 10px; }
+}
+@media (max-width: 480px) {
+  .admin-workspace .reg-modal .reg-dl { grid-template-columns: 1fr; gap: 4px; }
+  .admin-workspace .reg-modal .reg-dl dd { margin-bottom: 8px; }
+}

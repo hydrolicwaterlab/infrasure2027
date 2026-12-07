@@ -3,6 +3,7 @@
 {% block title %}Participant Dashboard — {{ config.name }}{% endblock %}
 {% block content %}
 {% set declared = site_state.results_declared %}
+{% set payment_locked = reg and (reg.payment_report or reg.fee_paid) %}
 {% set can_submit = info_done and site_state.paper_submission_open %}
 {% set awaiting = threads | selectattr("status", "in", ["submitted", "under_review", "feedback_released", "round2_submitted"]) | list | length %}
 
@@ -14,15 +15,19 @@
       <p class="page-head-sub">{{ user.email }} · Member since {{ user.created_at[:10] }}</p>
     </div>
     <div class="page-head-actions">
-      {% if not info_done %}
+      {% if payment_locked %}
+        <span class="btn btn-accent btn-disabled" aria-disabled="true">Participant edits locked</span>
+      {% elif not info_done %}
         <a class="btn btn-accent" href="/participant/info">Complete your details</a>
       {% elif can_submit %}
         <a class="btn btn-accent" href="/participant/apply">＋ New submission</a>
       {% else %}
         <span class="btn btn-accent btn-disabled" aria-disabled="true" title="Paper submission is closed">Submissions closed</span>
       {% endif %}
-      {% if has_selected and declared and site_state.payment_open %}
-        <a class="btn btn-light" href="/participant/payment">{{ "View payment" if reg and reg.fee_paid else "Proceed to payment" }}</a>
+      {% if payment_locked %}
+        <span class="btn btn-light btn-disabled" aria-disabled="true">{{ "Payment approved" if reg.payment_report and reg.fee_paid else ("Fee marked paid" if reg.fee_paid else "Waiting for payment approval") }}</span>
+      {% elif has_selected and declared and site_state.payment_open and reg and reg.status == "approved" %}
+        <a class="btn btn-light" href="/participant/payment">Proceed to payment</a>
       {% else %}
         <span class="btn btn-light btn-disabled" aria-disabled="true" title="Payment opens once results are declared">Payment locked</span>
       {% endif %}
@@ -32,6 +37,9 @@
 
 <section class="dash-section">
   <div class="container">
+    {% if reg and reg.payment_report and not reg.fee_paid %}
+      <p role="status">Payment report received. Estimated review time is 4 days.</p>
+    {% endif %}
     <div class="stat-cards">
       <div class="stat-card">
         <p class="stat-value">{{ threads | length }}</p>
@@ -94,11 +102,11 @@
                 <div class="sub-foot">
                   <span>Submitted {{ (t.created_at or "")[:10] }}{% if t.presenting %} · {{ ui.type_badge(t.presentation_format) }}{% endif %}</span>
                   <a class="btn btn-sm btn-ghost" href="/participant/submission/{{ t.id }}">View</a>
-                  {% if t.status == "submitted" and site_state.paper_submission_open %}
+                  {% if not payment_locked and t.status == "submitted" and site_state.paper_submission_open %}
                     <a class="btn btn-sm btn-outline" href="/participant/edit/{{ t.id }}">Edit paper</a>
-                  {% elif t.status == "feedback_released" and site_state.final_submission_open %}
+                  {% elif not payment_locked and t.status == "feedback_released" and site_state.final_submission_open %}
                     <a class="btn btn-sm btn-primary" href="/participant/round2/{{ t.id }}">Submit for Final Review</a>
-                  {% elif t.status == "selected" and declared and site_state.results_declared and not t.presenting %}
+                  {% elif not payment_locked and t.status == "selected" and declared and site_state.results_declared and not t.presenting %}
                     <a class="btn btn-sm btn-primary" href="/participant/submission/{{ t.id }}/present">Choose presentation</a>
                   {% elif t.presenting %}
                     <span class="btn btn-sm btn-primary btn-disabled" aria-disabled="true">Presenting · {{ "Presentation" if t.presentation_format == "ppt" else "Poster" }}</span>
@@ -136,7 +144,7 @@
               <dt>Phone</dt><dd>{{ reg.phone }}</dd>
               <dt>Status</dt><dd>{{ ui.status_badge(reg.status) }}{% if reg.fee_paid %} · Fee paid{% endif %}</dd>
             </dl>
-            {% if reg.status == "pending" %}
+            {% if not payment_locked and reg.status == "pending" %}
               <a class="btn btn-sm btn-outline" href="/participant/info">Edit details</a>
             {% endif %}
           {% else %}

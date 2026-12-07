@@ -2,6 +2,7 @@
 {% import "_macros.html" as ui with context %}
 {% block title %}{{ sub.title }} — {{ config.name }}{% endblock %}
 {% block content %}
+{% set payment_locked = registration_locked %}
 {% set declared = site_state.results_declared %}
 {% set masked = sub.status in ("selected", "not_selected") and not declared %}
 
@@ -68,11 +69,13 @@
     <div class="panel form-card review-form">
       <h2 class="panel-title">What happens next</h2>
 
-      {% if sub.status == "submitted" %}
+      {% if payment_locked %}
+        <p class="side-note">Participant edits are locked.</p>
+      {% elif sub.status == "submitted" %}
         <p class="side-note">Your paper is queued — the theme incharge will assign a reviewer or review it themselves. You can still edit it before then.</p>
       {% elif sub.status == "under_review" %}
         <p class="side-note">A reviewer is reading your paper. Editing is locked; feedback comes back here once released.</p>
-      {% elif sub.status == "feedback_released" %}
+      {% elif not payment_locked and sub.status == "feedback_released" %}
         {% if site_state.final_submission_open %}
           <p class="side-note">Feedback is in. Review it, optionally upload a revised PDF and update authors, then click <strong>Submit for Final Review</strong>.</p>
         {% else %}
@@ -80,7 +83,7 @@
         {% endif %}
       {% elif sub.status == "round2_submitted" %}
         <p class="side-note">Final submission received — the theme incharge or reviewer will record the final decision.</p>
-      {% elif sub.status == "selected" %}
+      {% elif not payment_locked and sub.status == "selected" %}
         {% if not declared %}
           <p class="side-note">Your paper was selected — results will be announced soon.</p>
         {% elif not site_state.results_declared %}
@@ -94,11 +97,11 @@
         <p class="side-note">This paper was not selected. It cannot be resubmitted.</p>
       {% endif %}
 
-      {% if sub.status == "submitted" and site_state.paper_submission_open %}
+      {% if not payment_locked and sub.status == "submitted" and site_state.paper_submission_open %}
         <a class="btn btn-lg btn-block btn-outline" href="/participant/edit/{{ sub.id }}">Edit paper</a>
-      {% elif sub.status == "feedback_released" and site_state.final_submission_open %}
+      {% elif not payment_locked and sub.status == "feedback_released" and site_state.final_submission_open %}
         <a class="btn btn-lg btn-block btn-primary" href="/participant/round2/{{ sub.id }}">Submit for Final Review →</a>
-      {% elif sub.status == "selected" and declared and site_state.results_declared and not sub.presenting %}
+      {% elif not payment_locked and sub.status == "selected" and declared and site_state.results_declared and not sub.presenting %}
         <a class="btn btn-lg btn-block btn-primary" href="/participant/submission/{{ sub.id }}/present">Choose presentation →</a>
       {% endif %}
       <a class="btn btn-ghost btn-lg btn-block" href="/participant/dashboard">Back to dashboard</a>

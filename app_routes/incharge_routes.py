@@ -279,15 +279,16 @@ def assign_submit(
     return _assign_submit(request, sid, user, reviewer_id, name, email, password)
 
 
-@router.get("/takeover/{sid}")
+@router.post("/takeover/{sid}")
 def takeover(request: Request, sid: str, user: dict = Depends(PANEL_USER)):
-    _, err = unassign_reviewer(user, sid)
+    sub, err = unassign_reviewer(user, sid)
     if err:
         return flash_response(_back_url(user), err)
-    return flash_response(f"/incharge/review/{sid}", "reviewer_removed")
+    page = "final" if sub["status"] == "round2_submitted" else "review"
+    return flash_response(f"/incharge/{page}/{sid}", "reviewer_removed")
 
 
-@router.get("/change_reviewer/{sid}")
+@router.post("/change_reviewer/{sid}")
 def change_reviewer(request: Request, sid: str, user: dict = Depends(PANEL_USER)):
     _, err = unassign_reviewer(user, sid)
     if err:

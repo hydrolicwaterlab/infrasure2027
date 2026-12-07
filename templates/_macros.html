@@ -111,14 +111,26 @@
 {%- endmacro %}
 
 {% macro search_bar(base_url, q="", placeholder="Search by email…") -%}
-  <form method="get" action="{{ base_url }}" class="filter-bar">
-    <label class="field f-inline" style="flex:1;">
+  <form method="get" action="{{ base_url }}" class="filter-bar email-search">
+    <label class="field f-inline">
       <span>Search by email</span>
-      <input type="search" name="q" value="{{ q or '' }}" placeholder="{{ placeholder }}" style="min-width:260px; flex:1;" />
+      <input type="search" name="q" value="{{ q or '' }}" placeholder="{{ placeholder }}" />
     </label>
     <button class="btn btn-primary btn-sm" type="submit">Search</button>
     {% if q %}<a class="btn btn-ghost btn-sm" href="{{ base_url }}">Clear</a>{% endif %}
   </form>
+{%- endmacro %}
+
+{% macro submission_action(action, size="btn-sm") -%}
+  {% set class_name = "btn " ~ size ~ " " ~ action.get("cls", "btn-outline") %}
+  {% if action.method == "post" %}
+    <form method="post" action="{{ action.url }}">
+      {{ csrf_field() }}
+      <button type="submit" class="{{ class_name }}">{{ action.label }}</button>
+    </form>
+  {% else %}
+    <a class="{{ class_name }}" href="{{ action.url }}">{{ action.label }}</a>
+  {% endif %}
 {%- endmacro %}
 
 {% macro subs_table(subs, themes, empty_title, empty_text, empty_href=None, empty_cta=None, view_prefix="", show_title=True, students=None, regs=None) -%}
@@ -151,7 +163,7 @@
               <td>{{ (s.created_at or "")[:10] }}</td>
               <td class="cell-actions">
                 {% for a in s._actions %}
-                  <a class="btn btn-sm {{ a.get('cls', 'btn-outline') }}" href="{{ a.url }}">{{ a.label }}</a>
+                  {{ submission_action(a) }}
                 {% endfor %}
               </td>
             </tr>
@@ -170,7 +182,7 @@
           {{ submission_detail(s, students or {}, themes, reg, modal=True) }}
           <div class="reg-modal-actions">
             {% for a in s._actions %}
-              <a class="btn btn-sm {{ a.get('cls', 'btn-outline') }}" href="{{ a.url }}">{{ a.label }}</a>
+              {{ submission_action(a) }}
             {% endfor %}
             {% if view_prefix %}
               <a class="btn btn-sm btn-ghost" href="{{ view_prefix }}/{{ s.id }}">Open full page</a>
@@ -269,15 +281,16 @@
 {%- endmacro %}
 
 {% macro admin_nav(active) -%}
-  <div class="subnav" aria-label="Admin sections">
-    <a class="subnav-link {{ 'is-active' if active == 'dashboard' }}" href="/admin/dashboard">Overview</a>
-    <a class="subnav-link {{ 'is-active' if active == 'controls' }}" href="/admin/controls">Controls</a>
-    <a class="subnav-link {{ 'is-active' if active == 'submissions' }}" href="/admin/submissions">Submissions</a>
-    <a class="subnav-link {{ 'is-active' if active == 'registrations' }}" href="/admin/registrations">Registrations</a>
-    <a class="subnav-link {{ 'is-active' if active == 'users' }}" href="/admin/users">Users</a>
-    <a class="subnav-link {{ 'is-active' if active == 'incharges' }}" href="/admin/incharges">Incharges</a>
-    <a class="subnav-link {{ 'is-active' if active == 'reviewers' }}" href="/admin/reviewers">Reviewers</a>
-    <a class="subnav-link {{ 'is-active' if active == 'announcements' }}" href="/admin/announcements">Announcements</a>
-    <a class="subnav-link {{ 'is-active' if active == 'faqs' }}" href="/admin/faqs">FAQs</a>
-  </div>
+  <nav class="subnav admin-nav" aria-label="Admin sections">
+    <a class="subnav-link {{ 'is-active' if active == 'dashboard' }}" href="/admin/dashboard" {% if active == 'dashboard' %}aria-current="page"{% endif %}>Overview</a>
+    <a class="subnav-link {{ 'is-active' if active == 'controls' }}" href="/admin/controls" {% if active == 'controls' %}aria-current="page"{% endif %}>Controls</a>
+    <a class="subnav-link {{ 'is-active' if active == 'submissions' }}" href="/admin/submissions" {% if active == 'submissions' %}aria-current="page"{% endif %}>Submissions</a>
+    <a class="subnav-link {{ 'is-active' if active == 'registrations' }}" href="/admin/registrations" {% if active == 'registrations' %}aria-current="page"{% endif %}>Registrations</a>
+    <a class="subnav-link {{ 'is-active' if active == 'payments' }}" href="/admin/payments" {% if active == 'payments' %}aria-current="page"{% endif %}>Payments</a>
+    <a class="subnav-link {{ 'is-active' if active == 'users' }}" href="/admin/users" {% if active == 'users' %}aria-current="page"{% endif %}>Users</a>
+    <a class="subnav-link {{ 'is-active' if active == 'incharges' }}" href="/admin/incharges" {% if active == 'incharges' %}aria-current="page"{% endif %}>Incharges</a>
+    <a class="subnav-link {{ 'is-active' if active == 'reviewers' }}" href="/admin/reviewers" {% if active == 'reviewers' %}aria-current="page"{% endif %}>Reviewers</a>
+    <a class="subnav-link {{ 'is-active' if active == 'announcements' }}" href="/admin/announcements" {% if active == 'announcements' %}aria-current="page"{% endif %}>Announcements</a>
+    <a class="subnav-link {{ 'is-active' if active == 'faqs' }}" href="/admin/faqs" {% if active == 'faqs' %}aria-current="page"{% endif %}>FAQs</a>
+  </nav>
 {%- endmacro %}

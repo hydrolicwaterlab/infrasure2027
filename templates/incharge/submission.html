@@ -37,7 +37,7 @@
         <p class="side-note">Final decision: Not selected — the submission ends here.</p>
       {% endif %}
       {% for a in actions %}
-        <a class="btn btn-lg btn-block {{ a.get('cls', 'btn-outline') }}" href="{{ a.url }}">{{ a.label }}</a>
+        {{ ui.submission_action(a, "btn-lg btn-block") }}
       {% endfor %}
       {% if user.role == "master_admin" %}
         <form method="post" action="/admin/submissions/{{ sub.id }}/format" class="field admin-format-form">

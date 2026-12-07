@@ -46,11 +46,13 @@ def insert(collection: str, record: dict, prefix: str) -> dict:
         return record
 
 
-def update(collection: str, id: str, fields: dict) -> dict | None:
+def update(collection: str, id: str, fields: dict, *, where=None) -> dict | None:
     with _lock:
         records = load(collection)
         for r in records:
             if r["id"] == id:
+                if where is not None and not where(r):
+                    return None
                 r.update(fields)
                 save(collection, records)
                 return r

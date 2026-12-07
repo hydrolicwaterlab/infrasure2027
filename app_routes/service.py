@@ -22,11 +22,14 @@ The student's ``submission_ids`` back-references the thread.
 """
 import logging
 import os
+import re
 from datetime import date, datetime
+from pathlib import Path
+from urllib.parse import urlsplit
 
 from app_routes.schemas import FORMATS, THEME_LABELS
 from auth import hash_password
-from db import find, insert, load, one, save, update
+from db import DATA_DIR, find, insert, load, one, save, update
 from site_config import BASE_DIR, INR_COUNTRIES, SITE_CONFIG
 
 logger = logging.getLogger("service")
@@ -76,7 +79,7 @@ SITE_FLAG_HINTS = {
     "paper_submission_open": "Students can submit new papers (Full Paper / Extended Abstract) and edit them before review.",
     "final_submission_open": "Open by default. While open, students may upload their revised PDF / edit authors and click Submit for Final Review. Stop it to lock the window; only final submissions can receive a decision.",
     "results_declared": "Students can see the final Selected / Not Selected outcome and tick which papers they will present.",
-    "payment_open": "Selected participants can mark their registration fee as paid.",
+    "payment_open": "Eligible participants can report an external payment for admin approval.",
 }
 
 
@@ -199,6 +202,14 @@ def delete_user_and_data(uid: str, actor: dict):
     filtered_regs = [r for r in regs if r.get("user_id") != uid]
     if len(filtered_regs) != len(regs):
         save("registrations", filtered_regs)
+        for reg in regs:
+            if reg.get("user_id") == uid:
+                screenshot = payment_screenshot_path(reg.get("payment_report") or {})
+                if screenshot:
+                    try:
+                        screenshot.unlink(missing_ok=True)
+                    except OSError as exc:
+                        logger.warning("Could not delete payment screenshot for %s: %s", reg["id"], exc)
 
     # OTPs by account email or by the user_id embedded in the payload
     try:
@@ -439,6 +450,39 @@ def unit_fee(reg: dict | None):
     }
 
 
+PAYMENT_PDF = Path(DATA_DIR) / "payment-instructions.pdf"
+
+
+PAYMENT_SCREENSHOT_DIR = Path(DATA_DIR) / "uploads" / "payment"
+MAX_PAYMENT_SCREENSHOT_BYTES = 5 * 1024 * 1024
+
+
+def payment_screenshot_path(report: dict) -> Path | None:
+    filename = report.get("screenshot") or ""
+    if not re.fullmatch(r"[0-9a-f]{32}\.(png|jpg)", filename):
+        return None
+    return PAYMENT_SCREENSHOT_DIR / filename
+
+
+def valid_payment_url(url: str) -> bool:
+    if len(url) > 2048 or any(c.isspace() or ord(c) < 32 or c == "\\" for c in url):
+        return False
+    try:
+        parsed = urlsplit(url)
+        parsed.port
+        return bool(parsed.scheme == "https" and parsed.hostname
+                    and parsed.username is None and parsed.password is None)
+    except ValueError:
+        return False
+
+
+def payment_settings() -> tuple[str, Path | None]:
+    settings = one("site_state", id="payment_settings") or {}
+    url = settings.get("portal_url", os.getenv("PAYMENT_PORTAL_URL", "").strip())
+    pdf = PAYMENT_PDF if PAYMENT_PDF.is_file() else Path(BASE_DIR) / "media" / "payment-instructions.pdf"
+    return (url if valid_payment_url(url) else "", pdf if pdf.is_file() else None)
+
+
 def payable_amount(user: dict):
     """(count, unit) tuple for the student's ticked presentations."""
     return presenting_count(user), unit_fee(registration_for(user))
@@ -460,7 +504,7 @@ def paper_view(sub: dict) -> dict:
     out["feedback"] = sub.get("feedback") or ""
     out["round2_submitted_at"] = sub.get("round2_submitted_at") or ""
     out["decision_comment"] = sub.get("decision_comment") or ""
-    out["presenting"] = bool(sub.get("presenting"))
+    out["presenting"] = out["status"] == STATUS_SELECTED and bool(sub.get("presenting"))
     out["presentation_format"] = sub.get("presentation_format") or ""
     out["history"] = sub.get("history") or []
     return out
@@ -682,12 +726,15 @@ def apply_final_decision(user: dict, sid: str, decision: str, comment: str):
     elif user["role"] == "theme_incharge":
         if sub["theme"] not in (user.get("themes") or []):
             return None, "not_your_theme"
-    update("submissions", sid, {
+    fields = {
         "status": decision,
         "decision_comment": (comment or "").strip()[:1000],
         "decided_by": user["id"],
         "decided_at": now(),
-    })
+    }
+    if decision == STATUS_NOT_SELECTED:
+        fields.update(presenting=False, presentation_chosen_at="")
+    update("submissions", sid, fields)
     return sub, None
 
 
@@ -797,11 +844,11 @@ def submission_actions(user: dict, s: dict) -> list:
         actions.append({"url": f"/incharge/assign/{s['id']}", "label": "Assign reviewer", "cls": "btn-primary"})
         actions.append({"url": f"/incharge/review/{s['id']}", "label": "Give feedback", "cls": "btn-outline"})
     elif status == STATUS_UNDER_REVIEW:
-        actions.append({"url": f"/incharge/change_reviewer/{s['id']}", "label": "Change reviewer", "cls": "btn-outline"})
+        actions.append({"method": "post", "url": f"/incharge/change_reviewer/{s['id']}", "label": "Change reviewer", "cls": "btn-outline"})
         actions.append({"url": f"/incharge/review/{s['id']}", "label": "Give feedback", "cls": "btn-primary"})
     elif status == STATUS_ROUND2_SUBMITTED:
         if s.get("reviewer_id"):
-            actions.append({"url": f"/incharge/change_reviewer/{s['id']}", "label": "Change reviewer", "cls": "btn-outline"})
+            actions.append({"method": "post", "url": f"/incharge/change_reviewer/{s['id']}", "label": "Change reviewer", "cls": "btn-outline"})
         else:
             actions.append({"url": f"/incharge/assign/{s['id']}", "label": "Assign reviewer", "cls": "btn-outline"})
         actions.append({"url": f"/incharge/final/{s['id']}", "label": "Final decision", "cls": "btn-primary"})
@@ -812,9 +859,9 @@ def detail_actions(user: dict, s: dict) -> list:
     """Buttons for a submission detail page (side panel)."""
     actions = submission_actions(user, s)
     if s.get("status") == STATUS_UNDER_REVIEW and s.get("reviewer_id"):
-        actions.append({"url": f"/incharge/takeover/{s['id']}", "label": "Take over & review myself", "cls": "btn-accent"})
+        actions.append({"method": "post", "url": f"/incharge/takeover/{s['id']}", "label": "Take over & review myself", "cls": "btn-accent"})
     if s.get("status") == STATUS_ROUND2_SUBMITTED and s.get("reviewer_id"):
-        actions.append({"url": f"/incharge/takeover/{s['id']}", "label": "Take over & decide myself", "cls": "btn-accent"})
+        actions.append({"method": "post", "url": f"/incharge/takeover/{s['id']}", "label": "Take over & decide myself", "cls": "btn-accent"})
     return actions
 
 
@@ -841,8 +888,6 @@ def apply_registration_action(rid: str, action: str):
         update("registrations", rid, {"status": "approved"})
     elif action == "reject":
         update("registrations", rid, {"status": "rejected"})
-    elif action == "fee":
-        update("registrations", rid, {"fee_paid": not reg.get("fee_paid")})
     else:
         return reg, "registration_not_found"
     return reg, None

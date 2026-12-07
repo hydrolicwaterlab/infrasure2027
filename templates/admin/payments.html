@@ -1,0 +1,120 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Payments — Admin — {{ config.name }}{% endblock %}
+{% set admin_section = "payments" %}
+{% block admin_heading %}Payments{% endblock %}
+{% block admin_description %}Review external payment reports and manage participant payment instructions.{% endblock %}
+{% block admin_content %}
+<div class="admin-payment-layout">
+  <section aria-labelledby="payment-reports-title">
+    <div class="admin-payment-heading">
+      <h2 class="panel-title" id="payment-reports-title">Payment reports</h2>
+      <span class="payment-meta">{{ reports | length }} {{ "matching" if q else "submitted" }}</span>
+    </div>
+    <div class="admin-payment-search">{{ ui.search_bar("/admin/payments", q) }}</div>
+    {% if reports %}
+      <div class="panel table-wrap admin-payment-table-wrap">
+        <table class="data-table admin-payment-table" aria-labelledby="payment-reports-title">
+          <thead>
+            <tr>
+              <th scope="col">Participant</th>
+              <th scope="col">Reported amount</th>
+              <th scope="col">Submitted</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for reg in reports %}
+              {% set report = reg.payment_report %}
+              <tr data-payment-dialog="payment-report-{{ reg.id }}">
+                <td>
+                  <button type="button" class="admin-payment-open" aria-haspopup="dialog" aria-controls="payment-report-{{ reg.id }}">{{ reg.full_name }}</button>
+                  <span class="cell-sub">{{ reg.email }}</span>
+                </td>
+                <td>{{ report.currency }} {{ report.amount }}</td>
+                <td>{{ report.submitted_at[:10] }}</td>
+                <td>
+                  {% if report.status == "approved" %}
+                    {{ ui.status_badge("approved") }}
+                  {% else %}
+                    <span class="badge badge-pending">Awaiting approval</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% elif q %}
+      <div class="panel payment-panel">{{ ui.empty_state("No matching payment reports", "Try another email address or clear the search.", "/admin/payments", "Clear search") }}</div>
+    {% else %}
+      <div class="panel payment-panel">{{ ui.empty_state("No payment reports yet", "Submitted payment details and screenshots will appear here for review.") }}</div>
+    {% endif %}
+    {% for reg in reports %}
+      {% set report = reg.payment_report %}
+      <dialog class="admin-payment-dialog" id="payment-report-{{ reg.id }}" aria-labelledby="payment-report-title-{{ reg.id }}">
+        <form method="dialog" class="admin-payment-close">
+          <button class="btn btn-sm btn-outline" autofocus>Close</button>
+        </form>
+        <div class="payment-participant">
+          <div>
+            <h2 class="panel-title" id="payment-report-title-{{ reg.id }}">{{ reg.full_name }}</h2>
+            <p class="payment-meta">{{ reg.email }}</p>
+          </div>
+          {% if report.status == "approved" %}
+            {{ ui.status_badge("approved") }}
+          {% else %}
+            <span class="badge badge-pending">Awaiting approval</span>
+          {% endif %}
+        </div>
+        <dl class="admin-payment-facts">
+          <div><dt>Transaction reference</dt><dd>{{ report.reference }}</dd></div>
+          <div><dt>Payment date</dt><dd>{{ report.paid_on }}</dd></div>
+          <div><dt>Reported amount</dt><dd>{{ report.currency }} {{ report.amount }}</dd></div>
+          <div><dt>Expected fee</dt><dd>{{ report.currency }} {{ '{:,}'.format(report.expected_amount) }}</dd></div>
+          <div><dt>Payment screenshot</dt><dd>{% if report.screenshot %}<a class="btn btn-sm btn-outline" href="/admin/payments/{{ reg.id }}/screenshot" target="_blank" rel="noopener">View screenshot</a>{% else %}No screenshot submitted{% endif %}</dd></div>
+          <div><dt>Reported on</dt><dd>{{ report.submitted_at | replace("T", " ") }}</dd></div>
+          {% if report.status == "approved" %}
+            <div><dt>Approved by</dt><dd>{{ admins.get(report.approved_by, "Former admin") }}</dd></div>
+            <div><dt>Approved on</dt><dd>{{ report.approved_at | replace("T", " ") }}</dd></div>
+          {% endif %}
+        </dl>
+        <h3 class="review-head">Presentations covered</h3>
+        <ul class="rules-list">
+          {% for paper in report.papers %}
+            <li>{{ paper.title }}{% if paper.format in ("ppt", "poster") %} · {{ "Presentation" if paper.format == "ppt" else "Poster" }}{% endif %} · {{ paper.id }}</li>
+          {% endfor %}
+        </ul>
+        {% if report.status == "pending" %}
+          <form class="form-actions" method="post" action="/admin/payments/{{ reg.id }}/approve">
+            {{ ui.csrf_field() }}
+            <button class="btn btn-primary" type="submit">Approve payment</button>
+          </form>
+        {% endif %}
+      </dialog>
+    {% endfor %}
+  </section>
+  <section class="panel payment-panel admin-payment-settings" aria-labelledby="payment-settings-title">
+    <h2 class="panel-title" id="payment-settings-title">Payment settings</h2>
+    <form method="post" action="/admin/payments/settings" enctype="multipart/form-data">
+      {{ ui.csrf_field() }}
+      <div class="field">
+        <label for="portal_url">External payment website</label>
+        <input id="portal_url" name="portal_url" type="url" maxlength="2048" placeholder="https://" value="{{ payment_url }}" required>
+      </div>
+      <div class="field">
+        <label for="instructions">{{ "Replace instructions PDF" if has_payment_pdf else "Upload instructions PDF" }}</label>
+        <input id="instructions" name="instructions" type="file" accept=".pdf,application/pdf" {% if not has_payment_pdf %}required{% endif %}>
+        <p class="field-hint">PDF, up to 10 MB.</p>
+      </div>
+      <div class="admin-payment-actions">
+        <button class="btn btn-primary" type="submit">Save settings</button>
+        {% if has_payment_pdf %}
+          <a class="btn btn-outline" href="/admin/payments/instructions.pdf" target="_blank" rel="noopener">View current PDF</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/payment_dialog.js" defer></script>{% endblock %}

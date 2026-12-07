@@ -1,96 +1,83 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% import "_macros.html" as ui with context %}
 {% block title %}Admin — {{ config.name }}{% endblock %}
-{% block content %}
-
-<section class="page-head page-head-compact">
-  <div class="container">
-    <p class="eyebrow eyebrow-on-dark">Master admin</p>
-    <h1 class="display display-on-dark">Conference administration.</h1>
-    <p class="page-head-sub">A god-view of students, submissions, and registrations.</p>
+{% set admin_section = "dashboard" %}
+{% block admin_heading %}Overview{% endblock %}
+{% block admin_description %}Track conference phases, submissions, and registrations.{% endblock %}
+{% block admin_content %}
+<div class="panel phase-strip">
+  <div class="panel-head">
+    <h2 class="panel-title">Phase status</h2>
+    <a class="btn btn-sm btn-outline" href="/admin/controls">Manage controls</a>
   </div>
-</section>
+  <div class="phase-strip-row">
+    <span class="phase-chip {{ 'chip-open' if site_state.registration_open }}">Registration {{ "open" if site_state.registration_open else "closed" }}</span>
+    <span class="phase-chip {{ 'chip-open' if site_state.paper_submission_open }}">Submit for Review {{ "open" if site_state.paper_submission_open else "closed" }}</span>
+    <span class="phase-chip {{ 'chip-open' if site_state.final_submission_open }}">Final Submission {{ "open" if site_state.final_submission_open else "closed" }}</span>
+    <span class="phase-chip {{ 'chip-open' if site_state.results_declared }}">Results {{ "declared" if site_state.results_declared else "hidden" }}</span>
+    <span class="phase-chip {{ 'chip-open' if site_state.payment_open }}">Payment {{ "open" if site_state.payment_open else "closed" }}</span>
+  </div>
+</div>
 
-<section class="dash-section">
-  <div class="container">
-    <div class="admin-top">
-      {{ ui.admin_nav("dashboard") }}
+<div class="stat-cards">
+  <div class="stat-card"><p class="stat-value">{{ stats.students }}</p><p class="stat-label">Students</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.incharges }}</p><p class="stat-label">Theme incharges</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.reviewers }}</p><p class="stat-label">Reviewers</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.submissions }}</p><p class="stat-label">Submissions</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.full_papers }}</p><p class="stat-label">Full Papers</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.extended_abstracts }}</p><p class="stat-label">Extended Abstracts</p></div>
+  <div class="stat-card"><p class="stat-value stat-good">{{ stats.submitted }}</p><p class="stat-label">Pending review</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.under_review }}</p><p class="stat-label">Under review</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.feedback_released }}</p><p class="stat-label">Feedback released</p></div>
+  <div class="stat-card"><p class="stat-value stat-good">{{ stats.selected }}</p><p class="stat-label">Selected</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.not_selected }}</p><p class="stat-label">Not selected</p></div>
+  <div class="stat-card"><p class="stat-value stat-good">{{ stats.presenting }}</p><p class="stat-label">To present</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.formats_chosen }}</p><p class="stat-label">Formats chosen</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.registrations }}</p><p class="stat-label">Participant details</p></div>
+  <div class="stat-card"><p class="stat-value {{ 'stat-good' if stats.reg_approved }}">{{ stats.reg_approved }}</p><p class="stat-label">Approved attendance</p></div>
+  <div class="stat-card"><p class="stat-value">{{ stats.fees_paid }}</p><p class="stat-label">Fees collected</p></div>
+</div>
+
+<div class="dash-grid">
+  <div class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Submissions per theme</h2>
+      <p class="panel-sub">Counts across all nine conference themes.</p>
     </div>
+    <ul class="theme-stats">
+      {% for t in stats.per_theme %}
+        <li>
+          <span class="theme-stats-label">{{ t.label }}</span>
+          <span class="theme-stats-track"><span class="theme-stats-bar" style="width: {{ (t.count / (stats.submissions or 1) * 100) | round }}%"></span></span>
+          <span class="theme-stats-value">{{ t.count }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
 
-    <div class="panel phase-strip">
-      <div class="panel-head">
-        <h2 class="panel-title">Phase status</h2>
-        <a class="btn btn-sm btn-outline" href="/admin/controls">Manage controls</a>
-      </div>
-      <div class="phase-strip-row">
-        <span class="phase-chip {{ 'chip-open' if site_state.registration_open }}">Registration {{ "open" if site_state.registration_open else "closed" }}</span>
-        <span class="phase-chip {{ 'chip-open' if site_state.paper_submission_open }}">Submit for Review {{ "open" if site_state.paper_submission_open else "closed" }}</span>
-        <span class="phase-chip {{ 'chip-open' if site_state.final_submission_open }}">Final Submission {{ "open" if site_state.final_submission_open else "closed" }}</span>
-        <span class="phase-chip {{ 'chip-open' if site_state.results_declared }}">Results {{ "declared" if site_state.results_declared else "hidden" }}</span>
-        <span class="phase-chip {{ 'chip-open' if site_state.payment_open }}">Payment {{ "open" if site_state.payment_open else "closed" }}</span>
+  <div class="dash-col-side">
+    <div class="panel">
+      <div class="panel-head"><h2 class="panel-title">Quick actions</h2></div>
+      <div class="quick-actions">
+        <a class="btn btn-primary" href="/admin/controls">Open / close phases</a>
+        <a class="btn btn-outline" href="/admin/submissions">Review submissions</a>
+        <a class="btn btn-outline" href="/admin/registrations">Manage registrations</a>
+        <a class="btn btn-outline" href="/admin/payments">Review payment reports</a>
+        <a class="btn btn-outline" href="/admin/announcements">Post an announcement</a>
+        <a class="btn btn-outline" href="/admin/faqs">Manage FAQs</a>
+        <a class="btn btn-outline" href="/admin/incharges">Add an incharge</a>
+        <a class="btn btn-outline" href="/admin/reviewers">Add a reviewer</a>
+        <a class="btn btn-outline" href="/admin/users">Manage users</a>
       </div>
     </div>
-
-    <div class="stat-cards">
-      <div class="stat-card"><p class="stat-value">{{ stats.students }}</p><p class="stat-label">Students</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.incharges }}</p><p class="stat-label">Theme incharges</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.reviewers }}</p><p class="stat-label">Reviewers</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.submissions }}</p><p class="stat-label">Submissions</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.full_papers }}</p><p class="stat-label">Full Papers</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.extended_abstracts }}</p><p class="stat-label">Extended Abstracts</p></div>
-      <div class="stat-card"><p class="stat-value stat-good">{{ stats.submitted }}</p><p class="stat-label">Pending review</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.under_review }}</p><p class="stat-label">Under review</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.feedback_released }}</p><p class="stat-label">Feedback released</p></div>
-      <div class="stat-card"><p class="stat-value stat-good">{{ stats.selected }}</p><p class="stat-label">Selected</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.not_selected }}</p><p class="stat-label">Not selected</p></div>
-      <div class="stat-card"><p class="stat-value stat-good">{{ stats.presenting }}</p><p class="stat-label">To present</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.formats_chosen }}</p><p class="stat-label">Formats chosen</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.registrations }}</p><p class="stat-label">Participant details</p></div>
-      <div class="stat-card"><p class="stat-value {{ 'stat-good' if stats.reg_approved }}">{{ stats.reg_approved }}</p><p class="stat-label">Approved attendance</p></div>
-      <div class="stat-card"><p class="stat-value">{{ stats.fees_paid }}</p><p class="stat-label">Fees collected</p></div>
-    </div>
-
-    <div class="dash-grid">
-      <div class="panel">
-        <div class="panel-head">
-          <h2 class="panel-title">Submissions per theme</h2>
-          <p class="panel-sub">Counts across all nine conference themes.</p>
-        </div>
-        <ul class="theme-stats">
-          {% for t in stats.per_theme %}
-            <li>
-              <span class="theme-stats-label">{{ t.label }}</span>
-              <span class="theme-stats-track"><span class="theme-stats-bar" style="width: {{ (t.count / (stats.submissions or 1) * 100) | round }}%"></span></span>
-              <span class="theme-stats-value">{{ t.count }}</span>
-            </li>
-          {% endfor %}
-        </ul>
-      </div>
-
-      <div class="dash-col-side">
-        <div class="panel">
-          <div class="panel-head"><h2 class="panel-title">Quick actions</h2></div>
-          <div class="quick-actions">
-            <a class="btn btn-primary" href="/admin/controls">Open / close phases</a>
-            <a class="btn btn-outline" href="/admin/submissions">Review submissions</a>
-            <a class="btn btn-outline" href="/admin/registrations">Manage registrations</a>
-            <a class="btn btn-outline" href="/admin/announcements">Post an announcement</a>
-            <a class="btn btn-outline" href="/admin/faqs">Manage FAQs</a>
-            <a class="btn btn-outline" href="/admin/incharges">Add an incharge</a>
-            <a class="btn btn-outline" href="/admin/reviewers">Add a reviewer</a>
-            <a class="btn btn-outline" href="/admin/users">Manage users</a>
-          </div>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><h2 class="panel-title">Attendance</h2></div>
-          <ul class="mini-list">
-            <li>{{ stats.reg_pending }} pending</li>
-            <li>{{ stats.reg_approved }} approved</li>
-            <li>{{ stats.registrations - stats.reg_pending - stats.reg_approved }} rejected</li>
-          </ul>
-        </div>
-      </div>
+    <div class="panel">
+      <div class="panel-head"><h2 class="panel-title">Attendance</h2></div>
+      <ul class="mini-list">
+        <li>{{ stats.reg_pending }} pending</li>
+        <li>{{ stats.reg_approved }} approved</li>
+        <li>{{ stats.registrations - stats.reg_pending - stats.reg_approved }} rejected</li>
+      </ul>
     </div>
   </div>
-</section>
+</div>
 {% endblock %}

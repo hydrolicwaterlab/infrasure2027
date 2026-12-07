@@ -90,7 +90,7 @@ student registers → completes their details (info) → may submit any number o
   → reviewer/incharge records the final decision → selected | not_selected
   → admin declares results → if selected, student picks PPT or Poster and ticks
     whether they will present it
-  → payment: charged per presentation the student opted in to
+  → payment: pay externally and submit one report for admin approval
 ```
 
 - There is **no cap** on submissions; each paper is an independent record.
@@ -102,12 +102,13 @@ student registers → completes their details (info) → may submit any number o
 - Payment unlocks only after: a paper is **selected**, results are declared,
   AND the conference team **approves** the student's details
   (`/admin/registrations`). Presentation choice follows results automatically.
-- Payment page is a **simulation** — it marks `fee_paid: true`. The
-  per-presentation fee comes from the main-page registration table by category
-  (Student → Indian Students, Academic → Faculty / Research Scientist / Engineers
-  from Govt. Org., Industry/Others → Consultant / Other; non-India participants →
-  Foreign Delegates / Authors) and by date (early bird through 31 Dec 2026,
-  standard after). A real gateway comes later.
+- The fee is calculated per opted-in presentation using the conference fee table.
+  Participants pay externally and report the transaction reference, date and amount.
+  After reporting, their portal becomes read-only and the dashboard shows an estimated
+  review time of 4 days. Master admins approve reports in `/admin/payments`.
+- In **Admin → Payments**, save the official HTTPS URL and upload the instructions
+  PDF. Eligible participants can access them when the payment phase is open.
+  The earlier environment URL and bundled PDF are used if admin settings are absent.
 
 ## 5. Project layout
 
@@ -149,5 +150,3 @@ webinfo_md/        # content + planning docs
   `data/users.json`; back that file up before clearing data.
 - Sessions are in-memory; restarting the server logs everyone out (by design
   for now).
-- Payment page is a **simulation** — it marks `fee_paid: true`. A real gateway
-  comes later.
