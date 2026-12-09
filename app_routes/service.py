@@ -479,8 +479,7 @@ def valid_payment_url(url: str) -> bool:
 def payment_settings() -> tuple[str, Path | None]:
     settings = one("site_state", id="payment_settings") or {}
     url = settings.get("portal_url", os.getenv("PAYMENT_PORTAL_URL", "").strip())
-    pdf = PAYMENT_PDF if PAYMENT_PDF.is_file() else Path(BASE_DIR) / "media" / "payment-instructions.pdf"
-    return (url if valid_payment_url(url) else "", pdf if pdf.is_file() else None)
+    return (url if valid_payment_url(url) else "", PAYMENT_PDF if PAYMENT_PDF.is_file() else None)
 
 
 def payable_amount(user: dict):

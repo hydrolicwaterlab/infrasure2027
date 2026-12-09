@@ -523,11 +523,11 @@ def present_submit(
 # ---------- external payment reporting ----------
 
 def _payment_gate(user: dict):
+    if not has_selected_submission(user):
+        return None, "need_selected"
     reg = registration_for(user)
     if reg and (reg.get("payment_report") or reg.get("fee_paid")):
         return reg, "payment_locked"
-    if not has_selected_submission(user):
-        return None, "need_selected"
     if not site_flag("results_declared"):
         return None, "results_not_declared"
     if not site_flag("payment_open"):
