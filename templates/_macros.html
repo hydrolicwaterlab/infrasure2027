@@ -133,17 +133,21 @@
   {% endif %}
 {%- endmacro %}
 
-{% macro subs_table(subs, themes, empty_title, empty_text, empty_href=None, empty_cta=None, view_prefix="", show_title=True, students=None, regs=None) -%}
+{% macro subs_table(subs, themes, empty_title, empty_text, empty_href=None, empty_cta=None, view_prefix="", show_title=True, students=None, regs=None, registration_query=None, show_payment=False) -%}
   {% if subs %}
     <div class="table-wrap">
       <table class="data-table">
         <thead>
           <tr>
-            <th>Type</th><th>Theme</th><th>Student</th>{% if show_title %}<th>Title</th>{% endif %}<th>Reviewer</th><th>Status</th><th>Submitted</th><th class="th-actions"></th>
+            <th>Type</th><th>Theme</th><th>Student</th>{% if show_title %}<th>Title</th>{% endif %}<th>Reviewer</th><th>Status</th><th>Submitted</th>
+            {% if registration_query is not none %}<th>Registration</th>{% endif %}
+            {% if show_payment %}<th>Payment</th>{% endif %}
+            <th class="th-actions"></th>
           </tr>
         </thead>
         <tbody>
           {% for s in subs %}
+            {% set reg = (regs or {}).get(s.user_id) %}
             <tr class="sub-row" data-sub-target="sub-modal-{{ s.id }}" tabindex="0" aria-label="View full details for {{ s.title }}">
               <td>{{ paper_type_badge(s.paper_type) }}</td>
               <td><span class="theme-label">{{ s.theme }}</span><small class="cell-sub">{{ theme_name(s.theme, themes) }}</small></td>
@@ -161,6 +165,35 @@
               <td>{{ s._reviewer or "—" }}</td>
               <td>{{ status_badge(s.status, compact=True) }}</td>
               <td>{{ (s.created_at or "")[:10] }}</td>
+              {% if registration_query is not none %}
+                <td>
+                  {% if reg %}
+                    {{ status_badge(reg.status) }}
+                    {% if reg.status != "approved" %}
+                      <form class="row-form" method="post" action="/admin/submissions/registrations/{{ reg.id }}/approve?{{ registration_query }}">
+                        {{ csrf_field() }}
+                        <button class="btn btn-sm btn-outline" type="submit" aria-label="Approve registration for {{ s._student }}">Approve registration</button>
+                      </form>
+                    {% endif %}
+                  {% else %}
+                    <span class="cell-sub">No registration</span>
+                  {% endif %}
+                </td>
+              {% endif %}
+              {% if show_payment %}
+                <td>
+                  {% if reg and reg.fee_paid %}
+                    {% set payment_class, payment_label = "approved", "Verified" %}
+                  {% elif reg and reg.payment_report %}
+                    {% set payment_class, payment_label = "pending", "Awaiting verification" %}
+                  {% else %}
+                    {% set payment_class, payment_label = "rejected", "Unpaid" %}
+                  {% endif %}
+                  <a class="badge badge-{{ payment_class }} payment-status-link"
+                     href="/admin/payments?{{ {'participant': s.user_id}|urlencode }}"
+                     aria-label="View payment for {{ s._student }} ({{ payment_label }})">{{ payment_label }}</a>
+                </td>
+              {% endif %}
               <td class="cell-actions">
                 {% for a in s._actions %}
                   {{ submission_action(a) }}

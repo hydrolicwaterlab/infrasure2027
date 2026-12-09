@@ -9,7 +9,7 @@
   <section aria-labelledby="payment-reports-title">
     <div class="admin-payment-heading">
       <h2 class="panel-title" id="payment-reports-title">Payment reports</h2>
-      <span class="payment-meta">{{ reports | length }} {{ "matching" if q else "submitted" }}</span>
+      <span class="payment-meta">{{ reports | length }} {{ "matching" if q or participant else "submitted" }}</span>
     </div>
     <div class="admin-payment-search">{{ ui.search_bar("/admin/payments", q) }}</div>
     {% if reports %}
@@ -45,6 +45,10 @@
           </tbody>
         </table>
       </div>
+    {% elif participant %}
+      {% set participant_name = participant_registration.full_name if participant_registration else "this participant" %}
+      {% set payment_message = "The fee is marked paid, but no payment report is on file." if participant_registration and participant_registration.fee_paid else "No payment report has been submitted for " ~ participant_name ~ "." %}
+      <div class="panel payment-panel">{{ ui.empty_state("No payment report", payment_message, "/admin/payments", "View all reports") }}</div>
     {% elif q %}
       <div class="panel payment-panel">{{ ui.empty_state("No matching payment reports", "Try another email address or clear the search.", "/admin/payments", "Clear search") }}</div>
     {% else %}
@@ -52,7 +56,7 @@
     {% endif %}
     {% for reg in reports %}
       {% set report = reg.payment_report %}
-      <dialog class="admin-payment-dialog" id="payment-report-{{ reg.id }}" aria-labelledby="payment-report-title-{{ reg.id }}">
+      <dialog class="admin-payment-dialog" id="payment-report-{{ reg.id }}" aria-labelledby="payment-report-title-{{ reg.id }}"{% if participant and loop.first %} data-open-payment-report{% endif %}>
         <form method="dialog" class="admin-payment-close">
           <button class="btn btn-sm btn-outline" autofocus>Close</button>
         </form>

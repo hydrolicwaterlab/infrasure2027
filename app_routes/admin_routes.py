@@ -310,18 +310,24 @@ _PAYMENT_SETTINGS_LOCK = Lock()
 _MAX_PAYMENT_PDF_BYTES = 10 * 1024 * 1024
 
 @router.get("/payments")
-def payments(request: Request, user: dict = Depends(ADMIN), q: str = ""):
+def payments(request: Request, user: dict = Depends(ADMIN), q: str = "", participant: str = ""):
     q = q.strip()
     email_query = q.casefold()
+    registrations = load("registrations")
+    participant_registration = None
+    if participant:
+        registrations = [r for r in registrations if r.get("user_id") == participant]
+        participant_registration = next(iter(registrations), None)
     reports = sorted(
-        (r for r in load("registrations")
+        (r for r in registrations
          if r.get("payment_report") and email_query in (r.get("email") or "").casefold()),
         key=lambda r: r["payment_report"]["submitted_at"], reverse=True,
     )
     admins = {u["id"]: u["name"] for u in load("users") if u["role"] == "master_admin"}
     url, pdf = payment_settings()
     return render_msg(request, "admin/payments.html", user=user, reports=reports, admins=admins, q=q,
-                      payment_url=url, has_payment_pdf=pdf is not None)
+                      payment_url=url, has_payment_pdf=pdf is not None, participant=participant,
+                      participant_registration=participant_registration)
 
 
 @router.get("/payments/instructions.pdf")
@@ -394,6 +400,23 @@ def approve_payment(rid: str, user: dict = Depends(ADMIN)):
 
 
 # ---------- registrations ----------
+@router.post("/submissions/registrations/{rid}/approve")
+def approve_submission_registration(
+    rid: str,
+    user: dict = Depends(ADMIN),
+    theme: str = "",
+    status: str = "",
+    type: str = "",
+    q: str = "",
+    tab: str = "",
+):
+    _, err = apply_registration_action(rid, "approve")
+    return flash_response(
+        "/admin/submissions", err or "reg_updated",
+        theme=theme, status=status, type=type, q=q, tab=tab,
+    )
+
+
 @router.get("/registrations")
 def registrations(request: Request, user: dict = Depends(ADMIN), q: str = ""):
     regs = sorted(load("registrations"), key=lambda r: r.get("created_at", ""), reverse=True)

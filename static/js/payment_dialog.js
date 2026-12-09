@@ -3,10 +3,12 @@ document.querySelectorAll("tr[data-payment-dialog]").forEach((row) => {
   const trigger = row.querySelector(".admin-payment-open");
   if (!dialog || !trigger) return;
 
-  row.addEventListener("click", () => {
+  const open = () => {
     trigger.focus({ preventScroll: true });
     dialog.showModal();
-  });
+  };
 
+  row.addEventListener("click", open);
   dialog.addEventListener("close", () => trigger.focus({ preventScroll: true }));
+  if (dialog.hasAttribute("data-open-payment-report")) open();
 });

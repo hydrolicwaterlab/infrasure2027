@@ -70,9 +70,11 @@ class SecurityHeadersMiddleware:
                             "logininfrasure", "registerinfrasure", "forgotpassword"}:
                     headers["Cache-Control"] = "no-store"
                     headers["Cross-Origin-Resource-Policy"] = "same-origin"
+                    headers["Referrer-Policy"] = "no-referrer"
+                else:
+                    headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
                 headers["X-Frame-Options"] = "SAMEORIGIN"
                 headers["X-Content-Type-Options"] = "nosniff"
-                headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
                 headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
                 headers["Content-Security-Policy"] = CSP
                 if _secure_cookies():
