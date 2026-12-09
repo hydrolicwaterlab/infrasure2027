@@ -2960,7 +2960,7 @@ body:has(.payment-report-head) .site-header { position: relative; }
 .admin-payment-open:hover { text-decoration: underline; }
 .payment-status-link:hover, .payment-status-link:focus-visible { text-decoration: underline; }
 
-.admin-payment-dialog {
+.admin-payment-dialog, .payment-confirmation {
   width: min(680px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
@@ -2973,10 +2973,13 @@ body:has(.payment-report-head) .site-header { position: relative; }
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-media);
 }
-.admin-payment-dialog::backdrop { background: rgba(18, 59, 74, .55); }
+.admin-payment-dialog::backdrop, .payment-confirmation::backdrop { background: rgba(18, 59, 74, .55); }
+.payment-confirmation { width: min(480px, calc(100% - 32px)); }
+.payment-confirmation p { margin: 12px 0 20px; }
+.payment-confirmation .btn:disabled { opacity: .5; cursor: not-allowed; }
 .admin-payment-dialog .payment-participant { margin-bottom: 18px; }
 .admin-payment-close { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-body:has(.admin-payment-dialog[open]) { overflow: hidden; }
+body:has(.admin-payment-dialog[open], .payment-confirmation[open]) { overflow: hidden; }
 .admin-payment-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

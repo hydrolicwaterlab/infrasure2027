@@ -57,11 +57,33 @@
     {% endif %}
 
     {% if total_value and payment_url %}
-      <a class="btn btn-primary btn-block" href="/participant/payment/report">Continue to payment instructions</a>
+      <button class="btn btn-primary btn-block" type="button" id="open-payment-confirmation"
+              aria-haspopup="dialog" aria-controls="payment-confirmation">Continue to payment instructions</button>
     {% elif total_value %}
       <p class="payment-notice">Payment instructions are not available yet.</p>
     {% endif %}
     <a class="btn btn-outline btn-block" href="/participant/dashboard">Back to dashboard</a>
   </section>
 </div>
+{% if total_value and payment_url %}
+  <dialog class="payment-confirmation" id="payment-confirmation"
+          aria-labelledby="payment-confirmation-title" aria-describedby="payment-confirmation-warning">
+    <h2 class="panel-title" id="payment-confirmation-title">Confirm before paying</h2>
+    <p id="payment-confirmation-warning">Once you submit your payment report, you can no longer edit your participant details or presentation choices.</p>
+    <form method="get" action="/participant/payment/report">
+      <div class="field">
+        <label for="payment-confirmation-text">Type <strong>i confirm</strong> to continue</label>
+        <input id="payment-confirmation-text" type="text" required pattern="i confirm"
+               autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-outline" type="button" id="cancel-payment-confirmation">Cancel</button>
+        <button class="btn btn-primary" type="submit" disabled>Continue</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+  {% if total_value and payment_url %}<script src="/static/js/payment_confirmation.js" defer></script>{% endif %}
 {% endblock %}
