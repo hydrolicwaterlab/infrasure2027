@@ -2,6 +2,7 @@
 import logging
 import secrets
 import smtplib
+import ssl
 import time
 from datetime import datetime
 from email.message import EmailMessage
@@ -52,8 +53,8 @@ def send_otp(email: str, purpose: str, payload: dict | None = None, *,
              log_code: bool = True, enforce_cooldown: bool = False) -> str | None:
     """Generate, persist, print and (best-effort) email an OTP.
 
-    By default prints ``[OTP:<purpose>] <email> -> <code>`` to the terminal so the
-    code is visible during development. Gmail SMTP delivery is attempted when
+    Prints the code only when debug logging is enabled outside production.
+    Gmail SMTP delivery is attempted when
     GMAIL_USER / GMAIL_APP_PASSWORD are set in .env; failures are logged as
     warnings and never crash the request.
     """
@@ -76,7 +77,7 @@ def send_otp(email: str, purpose: str, payload: dict | None = None, *,
             },
             prefix="o",
         )
-    if log_code:
+    if log_code and _debug() and _env("ENV").lower() != "production":
         print(f"[OTP:{purpose}] {email} -> {code}")
     _mail_best_effort(email, purpose, code)
     return code
@@ -97,7 +98,7 @@ def _smtp_send(to_email: str, subject: str, body: str) -> None:
     try:
         with smtplib.SMTP(EMAIL_HOST, EMAIL_PORT, timeout=EMAIL_TIMEOUT) as smtp:
             smtp.ehlo()
-            smtp.starttls()
+            smtp.starttls(context=ssl.create_default_context())
             smtp.ehlo()
             smtp.login(user, app_password)
             smtp.send_message(msg)
