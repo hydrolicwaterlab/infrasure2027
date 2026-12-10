@@ -48,10 +48,10 @@ STATUS_SELECTED = "selected"
 STATUS_NOT_SELECTED = "not_selected"
 
 # Admin phase-control toggles. `False` = closed / not declared.
-# Final submission is the only phase open by default; the admin only needs to
-# stop it. Presentation choice follows results automatically, so it has no flag.
+# Presentation choice follows results automatically, so it has no flag.
 SITE_FLAG_KEYS = (
     "registration_open",
+    "attendee_registration_open",
     "paper_submission_open",
     "final_submission_open",
     "results_declared",
@@ -60,6 +60,7 @@ SITE_FLAG_KEYS = (
 
 SITE_FLAG_DEFAULTS = {
     "registration_open": False,
+    "attendee_registration_open": True,
     "paper_submission_open": False,
     "final_submission_open": True,
     "results_declared": False,
@@ -68,6 +69,7 @@ SITE_FLAG_DEFAULTS = {
 
 SITE_FLAG_LABELS = {
     "registration_open": "Registration",
+    "attendee_registration_open": "Attendee registration",
     "paper_submission_open": "Submit for Review (first draft)",
     "final_submission_open": "Final Submission",
     "results_declared": "Declare results",
@@ -76,6 +78,7 @@ SITE_FLAG_LABELS = {
 
 SITE_FLAG_HINTS = {
     "registration_open": "Students can create accounts and save their participant details.",
+    "attendee_registration_open": "New attendees can create accounts and verify their email. Existing attendees can still sign in when registration is closed.",
     "paper_submission_open": "Students can submit new papers (Full Paper / Extended Abstract) and edit them before review.",
     "final_submission_open": "Open by default. While open, students may upload their revised PDF / edit authors and click Submit for Final Review. Stop it to lock the window; only final submissions can receive a decision.",
     "results_declared": "Students can see the final Selected / Not Selected outcome and tick which papers they will present.",

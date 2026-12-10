@@ -90,9 +90,11 @@
       </p>
     </div>
     <div class="hero-cta">
-      <a class="btn btn-accent btn-lg hero-btn" href="/attend/register">
-        Register to attend <span class="hero-btn-arrow" aria-hidden="true">&rarr;</span>
-      </a>
+      {% if site_state.attendee_registration_open %}
+        <a class="btn btn-accent btn-lg hero-btn" href="/attend/register">
+          Register to attend <span class="hero-btn-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+      {% endif %}
       {% if site_state.registration_open %}
         <a class="hero-link" href="/registerinfrasure">Presenter registration <span aria-hidden="true">&rarr;</span></a>
       {% endif %}

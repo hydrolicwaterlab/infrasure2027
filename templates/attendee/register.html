@@ -13,7 +13,9 @@
     </aside>
     <div class="auth-card">
       {% include "_form_errors.html" %}
-      {% if otp_email %}
+      {% if not site_state.attendee_registration_open %}
+        <h1 class="auth-title">Attendee registration is closed</h1>
+      {% elif otp_email %}
         <h1 class="auth-title">Verify your email</h1>
         <p class="auth-sub">Enter the six-digit code sent to <strong>{{ otp_email }}</strong>.</p>
         <form method="post" action="/attend/register/verify">

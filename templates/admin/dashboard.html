@@ -12,6 +12,7 @@
   </div>
   <div class="phase-strip-row">
     <span class="phase-chip {{ 'chip-open' if site_state.registration_open }}">Registration {{ "open" if site_state.registration_open else "closed" }}</span>
+    <span class="phase-chip {{ 'chip-open' if site_state.attendee_registration_open }}">Attendee registration {{ "open" if site_state.attendee_registration_open else "closed" }}</span>
     <span class="phase-chip {{ 'chip-open' if site_state.paper_submission_open }}">Submit for Review {{ "open" if site_state.paper_submission_open else "closed" }}</span>
     <span class="phase-chip {{ 'chip-open' if site_state.final_submission_open }}">Final Submission {{ "open" if site_state.final_submission_open else "closed" }}</span>
     <span class="phase-chip {{ 'chip-open' if site_state.results_declared }}">Results {{ "declared" if site_state.results_declared else "hidden" }}</span>

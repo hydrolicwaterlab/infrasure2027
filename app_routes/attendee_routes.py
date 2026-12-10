@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 
 from app_routes.payment_reports import store_payment_report, validate_payment_report
 from app_routes.schemas import RegisterForm, clean_name, validate
-from app_routes.service import now, payment_settings
+from app_routes.service import now, payment_settings, site_flag
 from app_routes.utils import flash_response, flash_text, render, render_msg
 from auth import COOKIE_OPTS, home_for_role, require_role, user_from_request, hash_password
 from db import insert, one, update
@@ -59,6 +59,8 @@ def register(
     user = user_from_request(request)
     if user:
         return RedirectResponse(home_for_role(user), status_code=303)
+    if not site_flag("attendee_registration_open"):
+        return _signup_response(request)
     values = {"name": name, "institution": institution, "email": email, "agree": agree}
     form, errors = validate(RegisterForm, {**values, "password": password, "confirm": confirm})
     if errors:
@@ -89,6 +91,8 @@ def verify_registration(
     user = user_from_request(request)
     if user:
         return RedirectResponse(home_for_role(user), status_code=303)
+    if not site_flag("attendee_registration_open"):
+        return _signup_response(request)
     email = email.strip().lower()
     browser_token = request.cookies.get(OTP_COOKIE)
     payload = latest_otp_payload(email, OTP_PURPOSE)
