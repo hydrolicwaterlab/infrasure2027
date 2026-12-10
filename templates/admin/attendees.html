@@ -1,0 +1,147 @@
+{% extends "admin/_layout.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Attendees — Admin — {{ config.name }}{% endblock %}
+{% set admin_section = "attendees" %}
+{% block admin_heading %}Attendees{% endblock %}
+{% block admin_description %}Verify attendee registrations and review their ₹{{ '{:,}'.format(amount) }} payment reports.{% endblock %}
+{% block admin_content %}
+  {% set search_suffix = "?" ~ ({"q": q}|urlencode) if q else "" %}
+  {% if selected %}
+    {% set report = selected.payment_report %}
+    <dialog id="attendee-details" class="admin-payment-dialog attendee-details" aria-labelledby="attendee-review" open>
+      <div class="payment-participant">
+        <div>
+          <h2 class="panel-title" id="attendee-review">{{ selected.name }}</h2>
+          <p class="payment-meta">{{ selected.institution }} · {{ selected.email }}</p>
+        </div>
+        <a class="btn btn-sm btn-outline" id="close-attendee-details" href="/admin/attendees{{ search_suffix }}" autofocus>Close details</a>
+      </div>
+      <dl class="reg-dl">
+        <dt>Email</dt><dd>Verified by OTP</dd>
+        <dt>Joined</dt><dd>{{ (selected.created_at or "")[:10] }}</dd>
+        <dt>Registration</dt>
+        <dd>
+          {% if selected.attendee_verified_at %}
+            <span class="badge badge-approved">Verified by admin</span>
+          {% else %}
+            <span class="badge badge-pending">Awaiting admin verification</span>
+          {% endif %}
+          {% if not selected.active %}<span class="badge badge-rejected">Inactive account</span>{% endif %}
+        </dd>
+        <dt>Payment</dt>
+        <dd>
+          {% if report and report.status == "approved" %}
+            <span class="badge badge-approved" role="status">Payment verified</span>
+          {% elif report %}
+            <span class="badge badge-pending">Awaiting verification</span>
+          {% else %}
+            <span class="badge badge-neutral">No report</span>
+          {% endif %}
+        </dd>
+      </dl>
+      {% if report %}
+        <h3 class="review-head">Payment report</h3>
+        <dl class="admin-payment-facts">
+          <div><dt>Transaction reference</dt><dd>{{ report.reference }}</dd></div>
+          <div><dt>Payment date</dt><dd>{{ report.paid_on }}</dd></div>
+          <div><dt>Reported amount</dt><dd>{{ report.currency }} {{ report.amount }}</dd></div>
+          <div><dt>Expected amount</dt><dd>{{ report.currency }} {{ '{:,}'.format(report.expected_amount) }}</dd></div>
+          <div><dt>Reported on</dt><dd>{{ report.submitted_at | replace("T", " ") }}</dd></div>
+          {% if report.status == "approved" and report.approved_at %}
+            <div><dt>Verified on</dt><dd>{{ report.approved_at[:10] }}</dd></div>
+          {% endif %}
+        </dl>
+        {% if report.screenshot %}
+          <details class="attendee-payment-proof">
+            <summary>View payment screenshot</summary>
+            <img src="/admin/attendees/{{ selected.id }}/payment/screenshot" alt="Payment screenshot submitted by {{ selected.name }}" loading="lazy">
+          </details>
+        {% endif %}
+        {% if report.status == "pending" %}
+          <form class="form-actions" method="post" action="/admin/attendees/{{ selected.id }}/payment/approve{{ search_suffix }}">
+            {{ ui.csrf_field() }}
+            <button class="btn btn-primary" type="submit">Verify payment</button>
+          </form>
+        {% endif %}
+      {% endif %}
+      <div class="form-actions">
+        <details class="reset-box" {% if reset_errors %}open{% endif %}>
+          <summary class="btn btn-sm btn-outline">Reset password</summary>
+          <form method="post" action="/admin/users/{{ selected.id }}/password" class="reset-form">
+            {{ ui.csrf_field() }}
+            {% if reset_errors %}<p class="reset-errors">{{ reset_errors | first }}</p>{% endif %}
+            <label for="attendee-reset-password">New password</label>
+            <input id="attendee-reset-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+            <button class="btn btn-sm btn-primary" type="submit">Save</button>
+          </form>
+        </details>
+        <form method="post" class="row-form" action="/admin/users/{{ selected.id }}/delete"
+              data-confirm="Delete {{ selected.name }} ({{ selected.email }})? This permanently removes the attendee account and payment report.">
+          {{ ui.csrf_field() }}
+          <button class="btn btn-sm btn-danger" type="submit">Delete attendee</button>
+        </form>
+      </div>
+    </dialog>
+  {% endif %}
+  {{ ui.search_bar("/admin/attendees", q, "Enter a name or email…", "Search by name or email") }}
+  {% if attendees %}
+    <div class="panel table-wrap attendee-list">
+      <table class="data-table">
+        <thead>
+          <tr><th>Name</th><th>Institution</th><th>Email</th><th>Registration</th><th>Payment</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for person in attendees %}
+            {% set report = person.payment_report %}
+            <tr>
+              <td><a class="cell-title-link" href="/admin/attendees?{{ {'uid': person.id, 'q': q}|urlencode }}">{{ person.name }}</a></td>
+              <td>{{ person.institution }}</td>
+              <td>{{ person.email }}</td>
+              <td>
+                {% if not person.active %}
+                  <span class="badge badge-rejected">Inactive account</span>
+                {% elif person.attendee_verified_at %}
+                  <span class="badge badge-approved">Verified</span>
+                {% else %}
+                  <span class="badge badge-pending">Awaiting verification</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if report and report.status == "approved" %}
+                  <span class="badge badge-approved">Verified</span>
+                {% elif report %}
+                  <span class="badge badge-pending">Awaiting verification</span>
+                {% else %}
+                  <span class="badge badge-neutral">No report</span>
+                {% endif %}
+              </td>
+              <td class="cell-actions">
+                <div class="cell-action-group">
+                  {% if person.active and not person.attendee_verified_at %}
+                    <form method="post" class="row-form" action="/admin/attendees/{{ person.id }}/verify{{ search_suffix }}">
+                      {{ ui.csrf_field() }}
+                      <input type="hidden" name="revision" value="{{ person.attendee_revision }}">
+                      <button class="btn btn-sm btn-primary" type="submit"
+                              aria-label="Verify attendee {{ person.name }}">Verify attendee</button>
+                    </form>
+                  {% endif %}
+                  <a class="btn btn-sm btn-outline" href="/admin/attendees?{{ {'uid': person.id, 'q': q}|urlencode }}"
+                     {% if selected and selected.id == person.id %}id="selected-attendee-link"{% endif %}
+                     aria-haspopup="dialog"
+                     aria-label="View details for {{ person.name }}">Details</a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif q %}
+    {{ ui.empty_state("No matching attendees", "Try another name or email.", "/admin/attendees", "Clear search") }}
+  {% else %}
+    {{ ui.empty_state("No attendee registrations yet", "People who verify their email will appear here for review.") }}
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  {% if selected %}<script src="/static/js/attendee_details.js" defer></script>{% endif %}
+{% endblock %}

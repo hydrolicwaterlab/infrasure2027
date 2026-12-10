@@ -11,7 +11,7 @@
       <h2 class="panel-title" id="payment-reports-title">Payment reports</h2>
       <span class="payment-meta">{{ reports | length }} {{ "matching" if q or participant else "submitted" }}</span>
     </div>
-    <div class="admin-payment-search">{{ ui.search_bar("/admin/payments", q) }}</div>
+    <div class="admin-payment-search">{{ ui.search_bar("/admin/payments", q, "Enter a name, email or reference…", "Search by name, email or reference") }}</div>
     {% if reports %}
       <div class="panel table-wrap admin-payment-table-wrap">
         <table class="data-table admin-payment-table" aria-labelledby="payment-reports-title">
@@ -50,7 +50,7 @@
       {% set payment_message = "The fee is marked paid, but no payment report is on file." if participant_registration and participant_registration.fee_paid else "No payment report has been submitted for " ~ participant_name ~ "." %}
       <div class="panel payment-panel">{{ ui.empty_state("No payment report", payment_message, "/admin/payments", "View all reports") }}</div>
     {% elif q %}
-      <div class="panel payment-panel">{{ ui.empty_state("No matching payment reports", "Try another email address or clear the search.", "/admin/payments", "Clear search") }}</div>
+      <div class="panel payment-panel">{{ ui.empty_state("No matching payment reports", "Try another name, email or reference.", "/admin/payments", "Clear search") }}</div>
     {% else %}
       <div class="panel payment-panel">{{ ui.empty_state("No payment reports yet", "Submitted payment details and screenshots will appear here for review.") }}</div>
     {% endif %}

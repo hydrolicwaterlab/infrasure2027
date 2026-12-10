@@ -8,7 +8,7 @@ from fastapi import Depends, Request
 
 from db import one
 
-ROLES = ("student", "theme_incharge", "reviewer", "master_admin")
+ROLES = ("student", "attendee", "theme_incharge", "reviewer", "master_admin")
 
 _sessions = {}  # token -> {"user_id", "role", "expires"}
 
@@ -79,6 +79,12 @@ def get_session(token: str | None) -> dict | None:
 
 def destroy_session(token: str) -> None:
     _sessions.pop(token, None)
+
+
+def revoke_user_sessions(user_id: str) -> None:
+    for token, session in list(_sessions.items()):
+        if session["user_id"] == user_id:
+            destroy_session(token)
 
 
 def get_user(token: str | None) -> dict | None:
@@ -154,6 +160,8 @@ def home_for_role(user: dict) -> str:
     """Post-login landing page for a role."""
     if user["role"] == "student":
         return "/participant/dashboard"
+    if user["role"] == "attendee":
+        return "/attend/dashboard"
     if user["role"] == "theme_incharge":
         return "/incharge/dashboard"
     if user["role"] == "reviewer":

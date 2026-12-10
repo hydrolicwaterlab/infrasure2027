@@ -50,13 +50,14 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.mount("/media", StaticFiles(directory=os.path.join(BASE_DIR, "media")), name="media")
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 
-from app_routes import admin_routes, auth_routes, incharge_routes, pdf_routes, public, reviewer_routes, student_routes  # noqa: E402
+from app_routes import admin_routes, attendee_routes, auth_routes, incharge_routes, pdf_routes, public, reviewer_routes, student_routes  # noqa: E402
 from app_routes.utils import base_ctx  # noqa: E402
 from auth import Redirect  # noqa: E402
 from site_config import templates  # noqa: E402
 
 app.include_router(public.router)
 app.include_router(auth_routes.router)
+app.include_router(attendee_routes.router)
 app.include_router(student_routes.router)
 app.include_router(incharge_routes.router)
 app.include_router(reviewer_routes.router)

@@ -28,7 +28,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from app_routes.schemas import FORMATS, THEME_LABELS
-from auth import hash_password
+from auth import hash_password, revoke_user_sessions
 from db import DATA_DIR, find, insert, load, one, save, update
 from site_config import BASE_DIR, INR_COUNTRIES, SITE_CONFIG
 
@@ -138,10 +138,10 @@ def toggle_user_active(uid: str, actor: dict):
 
 
 def reset_user_password(uid: str, password: str):
-    user = find_user(uid)
+    user = update("users", uid, {"password_hash": hash_password(password)})
     if not user:
         return None, "user_not_found"
-    update("users", uid, {"password_hash": hash_password(password)})
+    revoke_user_sessions(uid)
     return user, None
 
 
@@ -202,14 +202,16 @@ def delete_user_and_data(uid: str, actor: dict):
     filtered_regs = [r for r in regs if r.get("user_id") != uid]
     if len(filtered_regs) != len(regs):
         save("registrations", filtered_regs)
-        for reg in regs:
-            if reg.get("user_id") == uid:
-                screenshot = payment_screenshot_path(reg.get("payment_report") or {})
-                if screenshot:
-                    try:
-                        screenshot.unlink(missing_ok=True)
-                    except OSError as exc:
-                        logger.warning("Could not delete payment screenshot for %s: %s", reg["id"], exc)
+    payment_records = [reg for reg in regs if reg.get("user_id") == uid]
+    if user.get("role") == "attendee":
+        payment_records.append(user)
+    for record in payment_records:
+        screenshot = payment_screenshot_path(record.get("payment_report") or {})
+        if screenshot:
+            try:
+                screenshot.unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("Could not delete payment screenshot for %s: %s", record["id"], exc)
 
     # OTPs by account email or by the user_id embedded in the payload
     try:
@@ -230,13 +232,7 @@ def delete_user_and_data(uid: str, actor: dict):
     users_filtered = [u for u in users if u["id"] != uid]
     save("users", users_filtered)
 
-    # invalidate sessions
-    try:
-        from auth import _sessions as _sess
-        for tok in [t for t, sess in list(_sess.items()) if sess.get("user_id") == uid]:
-            _sess.pop(tok, None)
-    except Exception:
-        pass
+    revoke_user_sessions(uid)
 
     return user, None
 
@@ -803,13 +799,27 @@ def scoped_submissions(user: dict) -> list:
     return sorted(subs, key=lambda s: s.get("created_at", ""), reverse=True)
 
 
-def filter_submissions(subs: list, theme: str = "", status: str = "", paper_type: str = "") -> list:
+def matches_search(query: str, *values: str | None) -> bool:
+    """Match each search term against partial text in the supplied fields."""
+    fields = [(value or "").casefold() for value in values]
+    return all(any(term in field for field in fields) for term in query.casefold().split())
+
+
+def filter_submissions(subs: list, theme: str = "", status: str = "", paper_type: str = "", q: str = "") -> list:
     if theme:
         subs = [s for s in subs if s["theme"] == theme]
     if paper_type:
         subs = [s for s in subs if (s.get("paper_type") or "") == paper_type]
     if status:
         subs = [s for s in subs if (s.get("status") or "") == status]
+    if q.strip():
+        people = students_map()
+        matching = []
+        for sub in subs:
+            owner = people.get(sub.get("user_id"), {})
+            if matches_search(q, sub.get("title"), owner.get("name"), owner.get("email")):
+                matching.append(sub)
+        subs = matching
     return subs
 
 

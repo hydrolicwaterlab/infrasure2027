@@ -10,6 +10,13 @@ from site_config import SITE_CONFIG, templates
 FLASH = {
     # auth
     "registered": ("success", "Account created — please log in."),
+    "attendee_account_exists": ("error", "This email already has an account. Please log in."),
+    "attendee_profile_updated": ("success", "Your attendee details were updated."),
+    "attendee_profile_locked": ("error", "Your attendee details are locked after admin verification."),
+    "attendee_profile_changed": ("error", "Your attendee record changed. Review the current details and status."),
+    "attendee_verify_required": ("error", "An admin must verify your attendee registration before you can pay."),
+    "attendee_verified": ("success", "Attendee verified. Payment is now available once instructions are configured."),
+    "attendee_verification_stale": ("error", "This attendee could not be verified. Review their current details and status."),
     "otp_sent": ("success", "A one-time code has been sent to your email."),
     "otp_verified": ("success", "Email verified."),
     "otp_incorrect": ("error", "That code is incorrect — please try again."),

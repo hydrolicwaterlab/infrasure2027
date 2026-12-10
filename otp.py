@@ -5,6 +5,8 @@ import smtplib
 import time
 from datetime import datetime
 from email.message import EmailMessage
+from math import ceil
+from threading import Lock
 
 from dotenv import load_dotenv
 
@@ -14,6 +16,7 @@ from site_config import SITE_CONFIG
 load_dotenv()
 
 logger = logging.getLogger("otp")
+_otp_lock = Lock()
 
 OTP_TTL = 5 * 60  # 5 minutes
 MAX_ATTEMPTS = 5
@@ -45,31 +48,36 @@ def _new_code() -> str:
     return f"{secrets.randbelow(10 ** CODE_LEN):0{CODE_LEN}d}"
 
 
-def send_otp(email: str, purpose: str, payload: dict | None = None) -> str:
+def send_otp(email: str, purpose: str, payload: dict | None = None, *,
+             log_code: bool = True, enforce_cooldown: bool = False) -> str | None:
     """Generate, persist, print and (best-effort) email an OTP.
 
-    Always prints ``[OTP:<purpose>] <email> -> <code>`` to the terminal so the
+    By default prints ``[OTP:<purpose>] <email> -> <code>`` to the terminal so the
     code is visible during development. Gmail SMTP delivery is attempted when
     GMAIL_USER / GMAIL_APP_PASSWORD are set in .env; failures are logged as
     warnings and never crash the request.
     """
     email = (email or "").strip().lower()
     code = _new_code()
-    insert(
-        "otps",
-        {
-            "purpose": purpose,
-            "email": email,
-            "code": code,
-            "expires_at": time.time() + OTP_TTL,
-            "attempts": 0,
-            "used": False,
-            "created_at": datetime.now().isoformat(timespec="seconds"),
-            "payload": payload or {},
-        },
-        prefix="o",
-    )
-    print(f"[OTP:{purpose}] {email} -> {code}")
+    with _otp_lock:
+        if enforce_cooldown and otp_cooldown_remaining(email, purpose):
+            return None
+        insert(
+            "otps",
+            {
+                "purpose": purpose,
+                "email": email,
+                "code": code,
+                "expires_at": time.time() + OTP_TTL,
+                "attempts": 0,
+                "used": False,
+                "created_at": datetime.now().isoformat(timespec="seconds"),
+                "payload": payload or {},
+            },
+            prefix="o",
+        )
+    if log_code:
+        print(f"[OTP:{purpose}] {email} -> {code}")
     _mail_best_effort(email, purpose, code)
     return code
 
@@ -79,7 +87,7 @@ def _smtp_send(to_email: str, subject: str, body: str) -> None:
     user = _env("GMAIL_USER")
     app_password = _env("GMAIL_APP_PASSWORD")
     if not (user and app_password):
-        logger.warning("GMAIL_USER / GMAIL_APP_PASSWORD not set — email printed to terminal only.")
+        logger.warning("GMAIL_USER / GMAIL_APP_PASSWORD not set — email delivery skipped.")
         return
     msg = EmailMessage()
     msg["Subject"] = subject
@@ -136,33 +144,30 @@ def send_credentials_email(name: str, email: str, password: str, role_label: str
     _smtp_send(email, subject, body)
 
 
+def _latest_otp(email: str, purpose: str) -> dict | None:
+    records = (r for r in load("otps") if r.get("purpose") == purpose and r.get("email") == email)
+    return max(records, key=lambda r: r.get("expires_at", 0), default=None)
+
+
 def latest_otp_payload(email: str, purpose: str) -> dict:
-    """Payload of the latest unused OTP for (email, purpose) — used on resend."""
-    email = (email or "").strip().lower()
-    recs = [r for r in load("otps") if r.get("purpose") == purpose and r.get("email") == email and not r.get("used")]
-    if not recs:
+    """Payload of the newest OTP, if it has not been used."""
+    rec = _latest_otp((email or "").strip().lower(), purpose)
+    if not rec or rec.get("used"):
         return {}
-    rec = max(recs, key=lambda r: r.get("expires_at", 0))
     return rec.get("payload") or {}
 
 
 def otp_cooldown_remaining(email: str, purpose: str) -> int:
     """Seconds left before another code may be sent to ``email`` for ``purpose``.
 
-    Returns 0 if no code was recently issued (or the timestamp is unreadable),
-    so a cooldown never blocks a legitimate first request.
+    Returns 0 if no code was recently issued.
     """
     email = (email or "").strip().lower()
-    recs = [r for r in load("otps") if r.get("purpose") == purpose and r.get("email") == email]
-    if not recs:
+    latest = _latest_otp(email, purpose)
+    if not latest:
         return 0
-    latest = max(recs, key=lambda r: r.get("created_at", ""))
-    created = latest.get("created_at") or ""
-    try:
-        created_ts = datetime.fromisoformat(created).timestamp()
-    except (ValueError, TypeError):
-        return 0
-    return max(0, int(OTP_COOLDOWN_SECONDS - (time.time() - created_ts)))
+    issued_at = latest.get("expires_at", 0) - OTP_TTL
+    return max(0, ceil(issued_at + OTP_COOLDOWN_SECONDS - time.time()))
 
 
 RESET_TOKEN_TTL = 10 * 60  # 10 minutes
@@ -189,38 +194,34 @@ def issue_reset_token(email: str) -> str:
     return token
 
 
-def consume_reset_token(token: str) -> str | None:
-    """Validate a reset token; returns the account email or None if invalid/expired."""
+def consume_reset_token(token: str, email: str) -> str | None:
+    """Consume an unexpired, single-use reset token for its account."""
     token = (token or "").strip()
-    recs = [r for r in load("otps") if r.get("purpose") == "reset_token" and r.get("code") == token and not r.get("used")]
-    if not recs:
+    rec = next((r for r in load("otps") if r.get("purpose") == "reset_token"
+                and r.get("email") == email and r.get("code") == token), None)
+    if not rec:
         return None
-    rec = max(recs, key=lambda r: r.get("expires_at", 0))
-    if time.time() > rec.get("expires_at", 0):
-        return None
-    update("otps", rec["id"], {"used": True})
-    return rec.get("email")
+    consumed = update("otps", rec["id"], {"used": True},
+                      where=lambda row: not row.get("used") and time.time() <= row.get("expires_at", 0))
+    return email if consumed else None
 
 
-def verify_otp(email: str, purpose: str, code: str) -> tuple[bool, str, dict | None]:
-    """Check an OTP against the latest unused record for (email, purpose).
-
-    Returns ``(ok, error_code, payload)`` where ``error_code`` is a FLASH key
-    (``otp_expired`` / ``otp_incorrect``) or ``""`` on success. Consumes the
-    OTP on success; invalid guesses count towards the attempt cap.
-    """
+def verify_otp(email: str, purpose: str, code: str, *, browser_token: str | None = None) -> tuple[bool, str, dict | None]:
+    """Verify the newest code and consume it at most once."""
     email = (email or "").strip().lower()
     code = (code or "").strip()
-    recs = [r for r in load("otps") if r.get("purpose") == purpose and r.get("email") == email and not r.get("used")]
-    if not recs:
-        return False, "otp_incorrect", None
-    rec = max(recs, key=lambda r: r.get("expires_at", 0))
-    if time.time() > rec.get("expires_at", 0):
-        return False, "otp_expired", None
-    if rec.get("attempts", 0) >= MAX_ATTEMPTS:
-        return False, "otp_expired", None
-    if not secrets.compare_digest(str(rec.get("code", "")), code):
-        update("otps", rec["id"], {"attempts": rec.get("attempts", 0) + 1})
-        return False, "otp_incorrect", None
-    update("otps", rec["id"], {"used": True})
-    return True, "", rec.get("payload") or {}
+    with _otp_lock:
+        rec = _latest_otp(email, purpose)
+        if not rec or rec.get("used"):
+            return False, "otp_incorrect", None
+        payload = rec.get("payload") or {}
+        if browser_token is not None and payload.get("browser_token") != browser_token:
+            return False, "otp_incorrect", None
+        attempts = rec.get("attempts", 0)
+        if time.time() > rec.get("expires_at", 0) or attempts >= MAX_ATTEMPTS:
+            return False, "otp_expired", None
+        if not code.isascii() or not secrets.compare_digest(str(rec.get("code", "")), code):
+            update("otps", rec["id"], {"attempts": attempts + 1})
+            return False, "otp_incorrect", None
+        consumed = update("otps", rec["id"], {"used": True, "code": "", "payload": {}})
+        return (True, "", payload) if consumed else (False, "otp_incorrect", None)

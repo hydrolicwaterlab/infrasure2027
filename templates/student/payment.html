@@ -66,22 +66,10 @@
   </section>
 </div>
 {% if total_value and payment_url %}
-  <dialog class="payment-confirmation" id="payment-confirmation"
-          aria-labelledby="payment-confirmation-title" aria-describedby="payment-confirmation-warning">
-    <h2 class="panel-title" id="payment-confirmation-title">Confirm before paying</h2>
-    <p id="payment-confirmation-warning">Once you submit your payment report, you can no longer edit your participant details or presentation choices.</p>
-    <form method="get" action="/participant/payment/report">
-      <div class="field">
-        <label for="payment-confirmation-text">Type <strong>i confirm</strong> to continue</label>
-        <input id="payment-confirmation-text" type="text" required pattern="i confirm"
-               autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
-      </div>
-      <div class="form-actions">
-        <button class="btn btn-outline" type="button" id="cancel-payment-confirmation">Cancel</button>
-        <button class="btn btn-primary" type="submit" disabled>Continue</button>
-      </div>
-    </form>
-  </dialog>
+  {% with payment_confirmation_url="/participant/payment/report",
+          payment_confirmation_warning="Once you submit your payment report, you can no longer edit your participant details or presentation choices." %}
+    {% include "_payment_confirmation.html" %}
+  {% endwith %}
 {% endif %}
 {% endblock %}
 {% block scripts %}

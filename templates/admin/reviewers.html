@@ -55,7 +55,7 @@
     </div>
   {% else %}
     {% if q %}
-      {{ ui.empty_state("No reviewers match", "No reviewer found for “%s” — try a different email or clear search." % q, "/admin/reviewers", "Clear search") }}
+      {{ ui.empty_state("No reviewers match", "No reviewer found for “%s” — try another name or email." % q, "/admin/reviewers", "Clear search") }}
     {% else %}
       {{ ui.empty_state("No reviewers yet", "Create the first reviewer with the form above.", None) }}
     {% endif %}

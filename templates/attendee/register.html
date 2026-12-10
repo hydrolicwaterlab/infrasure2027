@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Register to attend — {{ config.name }}{% endblock %}
+{% block content %}
+<section class="auth-section">
+  <div class="container auth-grid">
+    <aside class="auth-aside">
+      <p class="eyebrow eyebrow-on-dark">{{ config.short_title }}</p>
+      <h2 class="display display-on-dark">Attend the conference</h2>
+      <p class="auth-aside-text">{{ config.dates }} · {{ config.venue }}</p>
+      <p class="auth-aside-note">₹6,000 per attendee. Each registration is for one person.</p>
+      <p class="auth-aside-note">Already registered? <a href="/logininfrasure">Log in</a>.</p>
+    </aside>
+    <div class="auth-card">
+      {% include "_form_errors.html" %}
+      {% if otp_email %}
+        <h1 class="auth-title">Verify your email</h1>
+        <p class="auth-sub">Enter the six-digit code sent to <strong>{{ otp_email }}</strong>.</p>
+        <form method="post" action="/attend/register/verify">
+          {{ csrf_field() }}
+          <input type="hidden" name="email" value="{{ otp_email }}">
+          <div class="field">
+            <label for="attendee-code">Verification code</label>
+            <input id="attendee-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
+          </div>
+          <div class="form-actions form-actions-stack">
+            <button class="btn btn-primary" type="submit" name="action" value="verify">Verify email</button>
+            <button class="btn btn-outline" type="submit" name="action" value="resend" formnovalidate>Resend code</button>
+          </div>
+        </form>
+      {% else %}
+        <h1 class="auth-title">Register to attend</h1>
+        <p class="auth-sub">Use any email address that can receive a verification code. An admin will review your details before payment opens.</p>
+        <form method="post" action="/attend/register">
+          {{ csrf_field() }}
+          <div class="field">
+            <label for="name">Full name</label>
+            <input id="name" name="name" value="{{ values.get('name', '') }}" autocomplete="name" maxlength="120" required>
+          </div>
+          <div class="field">
+            <label for="institution">Academia / industry name</label>
+            <input id="institution" name="institution" value="{{ values.get('institution', '') }}" autocomplete="organization" maxlength="200" required>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" value="{{ values.get('email', '') }}" autocomplete="email" maxlength="254" required>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="password">Password</label>
+              <input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required>
+              <p class="field-hint">At least 8 characters, with a letter and a number.</p>
+            </div>
+            <div class="field">
+              <label for="confirm">Confirm password</label>
+              <input type="password" id="confirm" name="confirm" autocomplete="new-password" minlength="8" required>
+            </div>
+          </div>
+          <div class="field">
+            <label class="consent">
+              <input type="checkbox" name="agree" value="on" {% if values.get('agree') %}checked{% endif %} required>
+              <span>I agree to the <a href="/policies/" target="_blank" rel="noopener">conference terms, privacy, and payment policies</a>.</span>
+            </label>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">Send verification code</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

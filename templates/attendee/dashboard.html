@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% set verified = user.attendee_verified_at %}
+{% set report = user.payment_report %}
+{% block title %}Attendee dashboard — {{ config.name }}{% endblock %}
+{% block content %}
+<section class="page-head page-head-compact">
+  <div class="container payment-container">
+    <h1 class="display display-on-dark">Attendee dashboard</h1>
+    <p class="page-head-sub">{{ user.name }} · {{ user.email }}</p>
+  </div>
+</section>
+<div class="container payment-container payment-layout">
+  <section class="panel payment-panel" aria-labelledby="attendee-details">
+    <div class="payment-participant">
+      <h2 class="panel-title" id="attendee-details">Registration details</h2>
+      {% if verified %}
+        <span class="badge badge-approved">Verified by admin</span>
+      {% else %}
+        <span class="badge badge-pending">Awaiting admin verification</span>
+      {% endif %}
+    </div>
+    <dl class="reg-dl">
+      <dt>Email</dt><dd>{{ user.email }} · Email verified</dd>
+      {% if verified %}
+        <dt>Full name</dt><dd>{{ user.name }}</dd>
+        <dt>Academia / industry name</dt><dd>{{ user.institution }}</dd>
+      {% endif %}
+    </dl>
+    {% if verified %}
+      <p class="payment-notice">Your registration details are locked after admin verification.</p>
+    {% else %}
+      {% include "_form_errors.html" %}
+      <form method="post" action="/attend/profile">
+        {{ ui.csrf_field() }}
+        <div class="field">
+          <label for="name">Full name</label>
+          <input id="name" name="name" value="{{ values.name }}" autocomplete="name" maxlength="120" required>
+        </div>
+        <div class="field">
+          <label for="institution">Academia / industry name</label>
+          <input id="institution" name="institution" value="{{ values.institution }}" autocomplete="organization" maxlength="200" required>
+        </div>
+        <button class="btn btn-outline" type="submit">Save details</button>
+      </form>
+    {% endif %}
+  </section>
+  <section class="panel payment-panel payment-totals" aria-labelledby="attendee-fee">
+    <h2 class="panel-title" id="attendee-fee">Conference fee</h2>
+    <dl class="payment-breakdown">
+      <div><dt>Attendees</dt><dd>1</dd></div>
+      <div class="payment-total"><dt>Total fee</dt><dd>₹{{ '{:,}'.format(amount) }}</dd></div>
+    </dl>
+    {% if report and report.status == "approved" %}
+      <span class="badge badge-approved" role="status">Payment verified</span>
+      <p class="payment-meta">Your conference fee is confirmed.</p>
+    {% elif report %}
+      <span class="badge badge-pending">Awaiting payment verification</span>
+      <p class="payment-meta">Transaction reference {{ report.reference }}</p>
+    {% elif payment_ready %}
+      <button class="btn btn-primary btn-block" type="button" id="open-payment-confirmation"
+              aria-haspopup="dialog" aria-controls="payment-confirmation">Proceed to payment</button>
+    {% elif verified %}
+      <p class="payment-notice">Payment instructions are not available yet.</p>
+    {% else %}
+      <p class="payment-notice">You can pay once an admin verifies your registration.</p>
+    {% endif %}
+  </section>
+</div>
+{% if payment_ready %}
+  {% with payment_confirmation_url="/attend/payment",
+          payment_confirmation_warning="Your registration details are already locked. Once you submit your payment report, you can no longer edit it." %}
+    {% include "_payment_confirmation.html" %}
+  {% endwith %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+  {% if payment_ready %}<script src="/static/js/payment_confirmation.js" defer></script>{% endif %}
+{% endblock %}

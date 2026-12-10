@@ -1,12 +1,12 @@
 """Student routes — dashboard, participant info, paper submission, revision, presentation choice, payment."""
 import re
-from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 
+from app_routes.payment_reports import store_payment_report, validate_payment_report
 from app_routes.schemas import (
     PAPER_TYPES,
     AttendanceForm,
@@ -16,8 +16,6 @@ from app_routes.schemas import (
     validate,
 )
 from app_routes.service import (
-    MAX_PAYMENT_SCREENSHOT_BYTES,
-    PAYMENT_SCREENSHOT_DIR,
     current_view,
     has_selected_submission,
     info_complete,
@@ -595,53 +593,24 @@ def payment_report_submit(
     if not ctx["total_value"] or not ctx["payment_url"]:
         return flash_response("/participant/payment", "payment_unavailable")
 
-    reference, amount = reference.strip(), amount.strip()
-    values = {"reference": reference, "paid_on": paid_on, "amount": amount}
-    errors = []
-    if not reference or len(reference) > 120 or not reference.isprintable():
-        errors.append("Enter a transaction reference of up to 120 characters.")
-    try:
-        payment_date = date.fromisoformat(paid_on)
-        if payment_date > date.today():
-            raise ValueError
-    except ValueError:
-        errors.append("Enter a valid payment date that is today or earlier.")
-    if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", amount) or Decimal(amount) <= 0:
-        errors.append("Enter the amount paid, using up to two decimal places.")
-    proof = screenshot.file.read(MAX_PAYMENT_SCREENSHOT_BYTES + 1) if screenshot and screenshot.filename else b""
-    extension = ""
-    if not proof:
-        errors.append("Upload a screenshot showing the payment confirmation.")
-    elif len(proof) > MAX_PAYMENT_SCREENSHOT_BYTES:
-        errors.append("The payment screenshot must be 5 MB or smaller.")
-    elif proof.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR") and proof.endswith(b"IEND\xaeB`\x82"):
-        extension = "png"
-    elif proof.startswith(b"\xff\xd8\xff") and proof.endswith(b"\xff\xd9"):
-        extension = "jpg"
-    else:
-        errors.append("Upload the payment screenshot as a PNG or JPEG image.")
+    values, errors, payment_date, proof, extension = validate_payment_report(reference, paid_on, amount, screenshot)
     if errors:
         return render(request, "student/payment_report.html", user=user, values=values, errors=errors, **ctx)
 
     filename = f"{uuid4().hex}.{extension}"
     report = {
         "screenshot": filename,
-        "status": "pending", "reference": reference, "paid_on": payment_date.isoformat(),
-        "amount": f"{Decimal(amount):.2f}", "currency": ctx["unit"]["currency"],
+        "status": "pending", "reference": values["reference"], "paid_on": payment_date.isoformat(),
+        "amount": f"{Decimal(values['amount']):.2f}", "currency": ctx["unit"]["currency"],
         "expected_amount": ctx["total_value"], "submitted_at": now(),
         "papers": [
             {"id": p["id"], "title": p["title"], "format": p.get("presentation_format", "")}
             for p in ctx["presenting"]
         ],
     }
-    path = PAYMENT_SCREENSHOT_DIR / filename
-    saved = None
-    try:
-        PAYMENT_SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(proof)
-        saved = update("registrations", reg["id"], {"payment_report": report},
-                       where=lambda row: payment_eligible(row) and not row.get("payment_report") and not row.get("fee_paid"))
-    finally:
-        if saved is None:
-            path.unlink(missing_ok=True)
+    saved = store_payment_report(
+        filename, proof,
+        lambda: update("registrations", reg["id"], {"payment_report": report},
+                       where=lambda row: payment_eligible(row) and not row.get("payment_report") and not row.get("fee_paid")),
+    )
     return flash_response("/participant/dashboard", "payment_reported" if saved else "payment_locked")

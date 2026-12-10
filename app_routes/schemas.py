@@ -23,6 +23,10 @@ ADMIN_REG_STATUS = ("approved", "rejected")
 THEME_LABELS = tuple(f"Theme {i}" for i in range(1, 10))
 
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+ACCOUNT_EMAIL_RE = re.compile(
+    r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+)
 PHONE_RE = r"^\+?[0-9]{1,4} [0-9]{6,15}$"
 
 # Common free/personal email domains that are NOT allowed for institute/company email
@@ -84,7 +88,7 @@ def clean_name(v: str, label: str = "name") -> str:
 
 def clean_email(v: str, strict: bool = True) -> str:
     v = v.strip().lower()
-    ok = EMAIL_RE if strict else "@" in v
+    ok = len(v) <= 254 and ACCOUNT_EMAIL_RE.fullmatch(v) if strict else "@" in v
     if not ok:
         raise ValueError("Please enter a valid email address.")
     return v

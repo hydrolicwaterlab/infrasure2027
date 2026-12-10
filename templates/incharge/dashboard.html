@@ -26,7 +26,7 @@
 
 <section class="dash-section">
   <div class="container">
-    {{ ui.filter_form("/incharge/dashboard", themes, filters.theme, filters.status, filters.type, tab=active_tab) }}
+    {{ ui.filter_form("/incharge/dashboard", themes, filters.theme, filters.status, filters.type, filters.q, tab=active_tab) }}
 
     {% set tabs = [("feedback", "Awaiting feedback", feedback_subs|length),
                    ("round2", "Awaiting final submission", round2_subs|length),

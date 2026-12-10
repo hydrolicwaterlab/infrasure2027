@@ -21,7 +21,7 @@
             {% set is_admin = p.role == "master_admin" %}
             <tr>
               <td><span class="cell-title">{{ p.name }}{{ " (you)" if is_self }}</span><small class="cell-sub">{{ p.email }}</small></td>
-              <td>{{ "Student" if p.role == "student" else "Theme incharge" if p.role == "theme_incharge" else "Reviewer" if p.role == "reviewer" else "Master admin" }}</td>
+              <td>{{ {"student": "Student", "attendee": "Attendee", "theme_incharge": "Theme incharge", "reviewer": "Reviewer", "master_admin": "Master admin"}.get(p.role, p.role) }}</td>
               <td>{{ p.themes | join(", ") or "—" }}</td>
               <td>{{ ui.active_badge(p) }}</td>
               <td>{{ (p.created_at or "")[:10] }}</td>
@@ -58,7 +58,7 @@
       </table>
     </div>
   {% else %}
-    {{ ui.empty_state("No users match", "No account found for “%s” — try a different email or clear search." % q if q else "No users yet.", "/admin/users", "Clear search" if q else none) }}
+    {{ ui.empty_state("No users match", "No account found for “%s” — try another name or email." % q if q else "No users yet.", "/admin/users", "Clear search" if q else none) }}
   {% endif %}
 </div>
 {% endblock %}

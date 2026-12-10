@@ -68,9 +68,10 @@ def dashboard(
     status: str = "",
     type: str = "",
     tab: str = "",
+    q: str = "",
 ):
     all_subs = scoped_submissions(user)
-    filtered = filter_submissions(all_subs, theme, status, type)
+    filtered = filter_submissions(all_subs, theme, status, type, q)
     feedback_subs, round2_subs, final_subs, done_subs = split_paper_stages(filtered)
     feedback_subs = _decorate(user, feedback_subs)
     round2_subs = _decorate(user, round2_subs)
@@ -88,7 +89,7 @@ def dashboard(
         final_subs=final_subs,
         done_subs=done_subs,
         themes=_theme_choices(user),
-        filters={"theme": theme, "status": status, "type": type},
+        filters={"theme": theme, "status": status, "type": type, "q": q},
         active_tab=active_tab,
         awaiting_feedback=awaiting_feedback,
         awaiting_round2=awaiting_round2,

@@ -9,6 +9,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
+from app_routes.attendee_routes import ATTENDEE_FEE
 from app_routes.schemas import AnnouncementForm, FaqCategoryForm, FaqForm, InchargeForm, PasswordForm, clean_themes, validate
 from app_routes.service import (
     PAYMENT_PDF,
@@ -31,6 +32,7 @@ from app_routes.service import (
     filter_submissions,
     find_user,
     find_registration,
+    matches_search,
     now,
     payment_eligible,
     payment_settings,
@@ -139,12 +141,6 @@ def control_toggle(request: Request, flag: str, user: dict = Depends(ADMIN)):
     return flash_response("/admin/controls", err or "control_toggled")
 
 
-# ---------- helpers ----------
-
-def _matches_email(email: str, q: str) -> bool:
-    return q.strip().lower() in (email or "").lower()
-
-
 # ---------- submissions ----------
 
 STAGE_KEYS = ("feedback", "round2", "final", "decided")
@@ -158,11 +154,7 @@ STAGE_LABELS = {
 
 def _filtered_stage_subs(user: dict, theme: str, status: str, paper_type: str, q: str, tab: str):
     """Apply the submissions filters and return (stage_key, rows) for the active tab."""
-    subs = filter_submissions(scoped_submissions(user), theme, status, paper_type)
-    if q and q.strip():
-        q_clean = q.strip().lower()
-        smap = students_map()
-        subs = [s for s in subs if q_clean in (smap.get(s.get("user_id"), {}).get("email") or "").lower()]
+    subs = filter_submissions(scoped_submissions(user), theme, status, paper_type, q)
     stages = dict(zip(STAGE_KEYS, split_paper_stages(subs)))
     key = tab if tab in STAGE_KEYS else "feedback"
     return key, stages[key]
@@ -178,13 +170,7 @@ def submissions(
     q: str = "",
     tab: str = "",
 ):
-    # base scoped + theme/status/type filter
-    subs = filter_submissions(scoped_submissions(user), theme, status, type)
-    # gmail / email search — resolve owner email via students_map
-    if q and q.strip():
-        q_clean = q.strip().lower()
-        smap = students_map()
-        subs = [s for s in subs if q_clean in (smap.get(s.get("user_id"), {}).get("email") or "").lower()]
+    subs = filter_submissions(scoped_submissions(user), theme, status, type, q)
     feedback_subs, round2_subs, final_subs, done_subs = split_paper_stages(subs)
     feedback_subs = decorated_subs(feedback_subs, students_map(), _submit_actions())
     round2_subs = decorated_subs(round2_subs, students_map(), _submit_actions())
@@ -312,7 +298,6 @@ _MAX_PAYMENT_PDF_BYTES = 10 * 1024 * 1024
 @router.get("/payments")
 def payments(request: Request, user: dict = Depends(ADMIN), q: str = "", participant: str = ""):
     q = q.strip()
-    email_query = q.casefold()
     registrations = load("registrations")
     participant_registration = None
     if participant:
@@ -320,7 +305,8 @@ def payments(request: Request, user: dict = Depends(ADMIN), q: str = "", partici
         participant_registration = next(iter(registrations), None)
     reports = sorted(
         (r for r in registrations
-         if r.get("payment_report") and email_query in (r.get("email") or "").casefold()),
+         if r.get("payment_report")
+         and matches_search(q, r.get("full_name"), r.get("email"), r["payment_report"].get("reference"))),
         key=lambda r: r["payment_report"]["submitted_at"], reverse=True,
     )
     admins = {u["id"]: u["name"] for u in load("users") if u["role"] == "master_admin"}
@@ -420,9 +406,9 @@ def approve_submission_registration(
 @router.get("/registrations")
 def registrations(request: Request, user: dict = Depends(ADMIN), q: str = ""):
     regs = sorted(load("registrations"), key=lambda r: r.get("created_at", ""), reverse=True)
-    if q and q.strip():
-        q_clean = q.strip().lower()
-        regs = [r for r in regs if q_clean in (r.get("email") or "").lower() or q_clean in (r.get("institute_email") or "").lower() or q_clean in (r.get("company_email") or "").lower()]
+    if q.strip():
+        regs = [r for r in regs if matches_search(
+            q, r.get("full_name"), r.get("email"), r.get("institute_email"), r.get("company_email"))]
     return render_msg(request, "admin/registrations.html", user=user, regs=regs, q=q)
 
 
@@ -446,6 +432,60 @@ def registration_delete(request: Request, rid: str, user: dict = Depends(ADMIN))
     return flash_response("/admin/registrations", err or "user_deleted")
 
 
+# ---------- attendees ----------
+
+@router.get("/attendees")
+def attendees(request: Request, user: dict = Depends(ADMIN), uid: str = "", q: str = ""):
+    return _attendees_page(request, uid=uid, msg=request.query_params.get("msg"), q=q)
+
+
+def _attendees_page(request: Request, uid: str = "", msg=None, reset_errors=None, q: str = ""):
+    people = sorted(
+        (row for row in load("users") if row.get("role") == "attendee"),
+        key=lambda row: row.get("created_at", ""), reverse=True,
+    )
+    selected = next((row for row in people if row["id"] == uid), None)
+    q = q.strip()
+    if q:
+        people = [row for row in people if matches_search(q, row.get("name"), row.get("email"))]
+    return render_msg(request, "admin/attendees.html", msg=msg, attendees=people,
+                      selected=selected, amount=ATTENDEE_FEE, reset_errors=reset_errors, q=q)
+
+
+@router.post("/attendees/{uid}/verify")
+def verify_attendee(uid: str, revision: int = Form(...), user: dict = Depends(ADMIN), q: str = ""):
+    saved = update(
+        "users", uid, {"attendee_verified_at": now(), "attendee_verified_by": user["id"]},
+        where=lambda row: row.get("role") == "attendee" and row.get("active", True)
+        and not row.get("attendee_verified_at") and row.get("attendee_revision") == revision,
+    )
+    return flash_response("/admin/attendees", "attendee_verified" if saved else "attendee_verification_stale", q=q)
+
+
+@router.get("/attendees/{uid}/payment/screenshot")
+def attendee_payment_screenshot(uid: str, user: dict = Depends(ADMIN)):
+    attendee = one("users", id=uid, role="attendee")
+    path = payment_screenshot_path((attendee or {}).get("payment_report") or {})
+    if path is None or not path.is_file():
+        return Response(status_code=404)
+    suffix = path.suffix
+    return FileResponse(path, media_type="image/png" if suffix == ".png" else "image/jpeg",
+                        filename=f"payment-screenshot{suffix}", content_disposition_type="inline")
+
+
+@router.post("/attendees/{uid}/payment/approve")
+def approve_attendee_payment(uid: str, user: dict = Depends(ADMIN), q: str = ""):
+    attendee = one("users", id=uid, role="attendee")
+    report = (attendee or {}).get("payment_report") or {}
+    if report.get("status") != "pending":
+        return flash_response("/admin/attendees", "payment_not_pending", uid=uid, q=q)
+    approved = {**report, "status": "approved", "approved_by": user["id"], "approved_at": now()}
+    saved = update("users", uid, {"payment_report": approved},
+                   where=lambda row: row.get("role") == "attendee" and row.get("attendee_verified_at")
+                   and row.get("payment_report") == report)
+    return flash_response("/admin/attendees", "payment_approved" if saved else "payment_not_pending", uid=uid, q=q)
+
+
 # ---------- users ----------
 
 @router.get("/users")
@@ -457,10 +497,10 @@ def _users_page(request: Request, msg=None, errors=None, active_reset=None, q: s
     # allow q from query param or explicitly passed
     if not q:
         q = request.query_params.get("q", "")
-    people = sorted(load("users"), key=lambda u: u.get("created_at", ""))
-    if q and q.strip():
-        q_clean = q.strip().lower()
-        people = [u for u in people if q_clean in (u.get("email") or "").lower() or q_clean in (u.get("name") or "").lower()]
+    people = sorted((u for u in load("users") if u.get("role") != "attendee"),
+                    key=lambda u: u.get("created_at", ""))
+    if q.strip():
+        people = [u for u in people if matches_search(q, u.get("name"), u.get("email"))]
     return render_msg(
         request,
         "admin/users.html",
@@ -487,17 +527,23 @@ def user_password(
 ):
     form, errors = validate(PasswordForm, {"password": password})
     if errors:
+        target = find_user(uid)
+        if target and target.get("role") == "attendee":
+            return _attendees_page(request, uid=uid, reset_errors=errors)
         return _users_page(request, errors=errors, active_reset=uid)
     target, err = reset_user_password(uid, password)
     if err:
         return flash_response("/admin/users", err)
+    if target.get("role") == "attendee":
+        return flash_response("/admin/attendees", "password_reset", uid=uid)
     return flash_response("/admin/users", "password_reset")
 
 
 @router.post("/users/{uid}/delete")
 def user_delete(request: Request, uid: str, user: dict = Depends(ADMIN)):
-    _, err = delete_user_and_data(uid, user)
-    return flash_response("/admin/users", err or "user_deleted")
+    target, err = delete_user_and_data(uid, user)
+    page = "/admin/attendees" if target and target.get("role") == "attendee" else "/admin/users"
+    return flash_response(page, err or "user_deleted")
 
 
 # ---------- incharges ----------
@@ -564,9 +610,8 @@ def _reviewers_page(request: Request, msg=None, values=None, errors=None, q: str
     if not q:
         q = request.query_params.get("q", "")
     reviewers = reviewers_list()
-    if q and q.strip():
-        q_clean = q.strip().lower()
-        reviewers = [r for r in reviewers if q_clean in (r.get("email") or "").lower() or q_clean in (r.get("name") or "").lower()]
+    if q.strip():
+        reviewers = [r for r in reviewers if matches_search(q, r.get("name"), r.get("email"))]
     return render_msg(
         request,
         "admin/reviewers.html",

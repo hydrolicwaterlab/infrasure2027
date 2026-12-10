@@ -140,7 +140,7 @@
     {% endfor %}
   {% else %}
     {% if q %}
-      {{ ui.empty_state("No registrations match", "No registration found for “%s” — try a different email or clear search." % q, "/admin/registrations", "Clear search") }}
+      {{ ui.empty_state("No registrations match", "No registration found for “%s” — try another name or email." % q, "/admin/registrations", "Clear search") }}
     {% else %}
       {{ ui.empty_state("No registrations yet", "Students who register for attendance will appear here.") }}
     {% endif %}

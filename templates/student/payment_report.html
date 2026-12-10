@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% set payment_base = payment_base | default("/participant") %}
 {% block title %}Report payment — {{ config.name }}{% endblock %}
 {% block content %}
 <section class="page-head page-head-compact payment-report-head">
   <div class="container payment-container">
     <h1 class="display display-on-dark">Report your payment</h1>
-    <p class="page-head-sub">Conference registration · {{ count }} presentation{{ 's' if count != 1 else '' }}</p>
+    <p class="page-head-sub">{% if attendee_payment %}Conference registration · 1 attendee{% else %}Conference registration · {{ count }} presentation{{ 's' if count != 1 else '' }}{% endif %}</p>
   </div>
 </section>
 
@@ -19,7 +20,7 @@
     </dl>
     <p>Read the guide, pay on the external website, then return here with your payment confirmation.</p>
     <div class="payment-instruction-actions">
-      <a class="btn btn-outline btn-block" href="/participant/payment/instructions.pdf" target="_blank" rel="noopener">Open instructions (PDF)</a>
+      <a class="btn btn-outline btn-block" href="{{ payment_base }}/payment/instructions.pdf" target="_blank" rel="noopener">Open instructions (PDF)</a>
       <a class="btn btn-primary btn-block" href="{{ payment_url }}" target="_blank" rel="noopener noreferrer">Open payment website</a>
     </div>
   </section>
@@ -28,7 +29,7 @@
     <h2 class="panel-title" id="payment-details-title">Payment details</h2>
     {% include "_form_errors.html" %}
     {% set fields = values or {} %}
-    <form method="post" action="/participant/payment/report" enctype="multipart/form-data">
+    <form method="post" action="{{ payment_base }}/payment/report" enctype="multipart/form-data">
       {{ ui.csrf_field() }}
       <div class="payment-fields">
         <div class="field payment-wide-field">
@@ -49,10 +50,10 @@
           <p class="field-hint" id="screenshot-hint">PNG or JPEG, up to 5 MB. Include the transaction reference and amount. Hide any card or bank account details.</p>
         </div>
       </div>
-      <p class="payment-notice">Review usually takes 4 days. Submitting locks your registration and presentation choices. You can submit one payment report.</p>
+      <p class="payment-notice">{% if attendee_payment %}You can submit one payment report. Check the details before submitting.{% else %}Review usually takes 4 days. Submitting locks your registration and presentation choices. You can submit one payment report.{% endif %}</p>
       <div class="form-actions">
         <button class="btn btn-primary" type="submit">Submit payment report</button>
-        <a class="btn btn-outline" href="/participant/dashboard">Back to dashboard</a>
+        <a class="btn btn-outline" href="{{ payment_base }}/dashboard">Back to dashboard</a>
       </div>
     </form>
   </section>

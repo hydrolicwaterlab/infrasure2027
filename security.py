@@ -27,7 +27,7 @@ _PAPER_UPLOAD = re.compile(r"/participant/(?:apply|(?:edit|round2)/[^/]+)/?")
 
 def _body_limit(path: str) -> int:
     path = path.rstrip("/")
-    if path == "/participant/payment/report":
+    if path in {"/participant/payment/report", "/attend/payment/report"}:
         return 6 * _MIB
     if path == "/admin/payments/settings":
         return 11 * _MIB
@@ -66,7 +66,7 @@ class SecurityHeadersMiddleware:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 area = scope["path"].lstrip("/").split("/", 1)[0]
-                if area in {"admin", "participant", "incharge", "reviewer", "pdf",
+                if area in {"admin", "attend", "participant", "incharge", "reviewer", "pdf",
                             "logininfrasure", "registerinfrasure", "forgotpassword"}:
                     headers["Cache-Control"] = "no-store"
                     headers["Cross-Origin-Resource-Policy"] = "same-origin"

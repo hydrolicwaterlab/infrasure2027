@@ -35,10 +35,12 @@ def _gen_id(prefix: str) -> str:
     return f"{prefix}_{secrets.token_hex(6)}"
 
 
-def insert(collection: str, record: dict, prefix: str) -> dict:
+def insert(collection: str, record: dict, prefix: str, *, unique_field: str | None = None) -> dict | None:
     with _lock:
         record["id"] = record.get("id") or _gen_id(prefix)
         records = load(collection)
+        if unique_field and any(r.get(unique_field) == record[unique_field] for r in records):
+            return None
         while any(r.get("id") == record["id"] for r in records):
             record["id"] = _gen_id(prefix)
         records.append(record)

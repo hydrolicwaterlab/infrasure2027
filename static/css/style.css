@@ -612,20 +612,18 @@ section[id], footer[id] { scroll-margin-top: 88px; }
 .hero-cta {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 16px 28px;
   flex-wrap: wrap;
   margin-top: 40px;
 }
 .hero-btn {
-  text-transform: uppercase;
-  letter-spacing: .1em;
-  font-size: .88rem;
+  gap: 14px;
+  font-size: 1rem;
   font-weight: 700;
-  background: var(--color-accent);
-  color: var(--white);
   box-shadow: 0 12px 32px -12px rgba(233, 139, 74, .55);
 }
-.hero-btn:hover { background: var(--color-accent-hover); color: var(--white); }
+.hero-btn:focus-visible { outline: 2px solid var(--white); outline-offset: 4px; }
+.hero-btn-arrow { font-size: 1.2em; line-height: 1; }
 .hero-link {
   font-family: var(--font-head);
   font-size: .95rem;
@@ -1007,7 +1005,6 @@ section[id], footer[id] { scroll-margin-top: 88px; }
   margin-top: 5px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8.5l3.5 3.5 7.5-8' fill='none' stroke='%23E98B4A' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.submit-cta { margin-top: 36px; }
 
 .submit-steps {
   display: grid;
@@ -2959,6 +2956,9 @@ body:has(.payment-report-head) .site-header { position: relative; }
 }
 .admin-payment-open:hover { text-decoration: underline; }
 .payment-status-link:hover, .payment-status-link:focus-visible { text-decoration: underline; }
+.attendee-details[open]:not(:modal) { position: static; margin-bottom: 20px; }
+.attendee-payment-proof img { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; margin-top: 12px; }
+.attendee-payment-proof summary { cursor: pointer; }
 
 .admin-payment-dialog, .payment-confirmation {
   width: min(680px, calc(100% - 32px));

@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
-from app_routes.service import now, site_flag
+from app_routes.service import now, reset_user_password, site_flag
 from app_routes.schemas import LoginForm, RegisterForm, clean_password, validate
 from app_routes.utils import flash_response, flash_text, render
 from auth import (
@@ -221,6 +221,7 @@ def verify_otp_submit(request: Request, email: str = Form(""), purpose: str = Fo
                 "created_at": now(),
             },
             prefix="u",
+            unique_field="email",
         )
         return flash_response("/logininfrasure", "registered")
     if purpose == "forgot":
@@ -327,21 +328,24 @@ def reset_password_submit(
     password: str = Form(""),
     confirm: str = Form(""),
 ):
-    acct_email = consume_reset_token(token)
-    if not acct_email or acct_email != (email or "").strip().lower():
-        return render(request, "forgot_password.html", state="email", errors=["That reset link has expired — please start again."])
+    email = email.strip().lower()
     try:
         clean_password(password)
     except ValueError as exc:
         return render(request, "forgot_password.html", state="reset",
-                      values={"email": acct_email}, reset_token=token,
+                      values={"email": email}, reset_token=token,
                       errors=[str(exc)])
     if password != confirm:
         return render(request, "forgot_password.html", state="reset",
-                      values={"email": acct_email}, reset_token=token,
+                      values={"email": email}, reset_token=token,
                       errors=["Passwords do not match."])
+    acct_email = consume_reset_token(token, email)
+    if not acct_email:
+        return render(request, "forgot_password.html", state="email", errors=["That reset link has expired — please start again."])
     user = one("users", email=acct_email)
     if not user:
         return flash_response("/logininfrasure", "email_not_found")
-    update("users", user["id"], {"password_hash": hash_password(password)})
+    _, err = reset_user_password(user["id"], password)
+    if err:
+        return flash_response("/logininfrasure", "email_not_found")
     return flash_response("/logininfrasure", "password_reset")

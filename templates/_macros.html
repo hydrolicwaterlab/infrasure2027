@@ -102,18 +102,18 @@
       </select>
     </label>
     <label class="field f-inline">
-      <span>Search by email</span>
-      <input type="search" name="q" value="{{ selected_q or '' }}" placeholder="Search by email…" style="min-width:210px;" />
+      <span>Search by title, name or email</span>
+      <input type="search" name="q" value="{{ selected_q or '' }}" placeholder="Enter a title, name or email…" style="min-width:210px;" />
     </label>
     <button class="btn btn-primary btn-sm" type="submit">Filter</button>
     <a class="btn btn-ghost btn-sm" href="{{ base_url }}{% if tab %}?tab={{ tab }}{% endif %}">Clear</a>
   </form>
 {%- endmacro %}
 
-{% macro search_bar(base_url, q="", placeholder="Search by email…") -%}
+{% macro search_bar(base_url, q="", placeholder="Enter a name or email…", label="Search by name or email") -%}
   <form method="get" action="{{ base_url }}" class="filter-bar email-search">
     <label class="field f-inline">
-      <span>Search by email</span>
+      <span>{{ label }}</span>
       <input type="search" name="q" value="{{ q or '' }}" placeholder="{{ placeholder }}" />
     </label>
     <button class="btn btn-primary btn-sm" type="submit">Search</button>
@@ -319,6 +319,7 @@
     <a class="subnav-link {{ 'is-active' if active == 'controls' }}" href="/admin/controls" {% if active == 'controls' %}aria-current="page"{% endif %}>Controls</a>
     <a class="subnav-link {{ 'is-active' if active == 'submissions' }}" href="/admin/submissions" {% if active == 'submissions' %}aria-current="page"{% endif %}>Submissions</a>
     <a class="subnav-link {{ 'is-active' if active == 'registrations' }}" href="/admin/registrations" {% if active == 'registrations' %}aria-current="page"{% endif %}>Registrations</a>
+    <a class="subnav-link {{ 'is-active' if active == 'attendees' }}" href="/admin/attendees" {% if active == 'attendees' %}aria-current="page"{% endif %}>Attendees</a>
     <a class="subnav-link {{ 'is-active' if active == 'payments' }}" href="/admin/payments" {% if active == 'payments' %}aria-current="page"{% endif %}>Payments</a>
     <a class="subnav-link {{ 'is-active' if active == 'users' }}" href="/admin/users" {% if active == 'users' %}aria-current="page"{% endif %}>Users</a>
     <a class="subnav-link {{ 'is-active' if active == 'incharges' }}" href="/admin/incharges" {% if active == 'incharges' %}aria-current="page"{% endif %}>Incharges</a>

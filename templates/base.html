@@ -52,6 +52,8 @@
           {% set role = current_user.role %}
           {% if role == "student" %}
             <a class="btn btn-sm btn-primary" href="/participant/dashboard">Participant Dashboard</a>
+          {% elif role == "attendee" %}
+            <a class="btn btn-sm btn-primary" href="/attend/dashboard">Attendee Dashboard</a>
           {% elif role == "theme_incharge" %}
             <a class="btn btn-sm btn-primary" href="/incharge/dashboard">Incharge Panel</a>
           {% elif role == "reviewer" %}
@@ -109,6 +111,8 @@
             {% set role = current_user.role %}
             {% if role == "student" %}
               <a class="btn btn-primary" href="/participant/dashboard">Participant Dashboard</a>
+            {% elif role == "attendee" %}
+              <a class="btn btn-primary" href="/attend/dashboard">Attendee Dashboard</a>
             {% elif role == "theme_incharge" %}
               <a class="btn btn-primary" href="/incharge/dashboard">Incharge Panel</a>
             {% elif role == "reviewer" %}
